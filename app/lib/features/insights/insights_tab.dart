@@ -1,19 +1,20 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:steady_features/steady_features.dart';
 import 'package:steady_ui/steady_ui.dart';
 
-import '../../app/routes.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../shell/page.dart';
 import '../learn/read_suggestion.dart';
 import 'metric_info_sheet.dart';
+import 'share_sheet.dart';
 
-/// The Insights tab: a period switch, time in range with its legend, the
-/// metric strip, then what this person's data shows (patterns), the
-/// typical day and overnight, a read, and the reports to share.
-/// Everything shown comes formatted from [InsightsCubit].
+/// The Insights tab: Week, Month or 90 days, with arrows to step back. It
+/// opens on this week so far. Each page shows time in range against the
+/// period before, the numbers with theirs, the week-by-week bars on the
+/// 90-day page, patterns, the typical day and overnight. Share makes the
+/// glucose report, the last 14 days by default. Everything shown comes
+/// formatted from [InsightsCubit].
 class InsightsTab extends StatelessWidget {
   const InsightsTab({super.key});
 
@@ -23,10 +24,25 @@ class InsightsTab extends StatelessWidget {
     return BlocBuilder<InsightsCubit, InsightsState>(
       builder: (context, state) {
         final cubit = context.read<InsightsCubit>();
+        final report = context.watch<ReportCubit>();
         final view = state.view;
         return SteadyPage(
           title: l.tabInsightsTitle,
           showBack: false,
+          actions: [
+            if (view != null && view.hasData)
+              report.state.sharing
+                  ? const SizedBox.square(
+                      dimension: 44,
+                      child: CupertinoActivityIndicator(),
+                    )
+                  : SteadyIconButton(
+                      key: const Key('insights.share'),
+                      glyph: SteadyGlyph.share,
+                      semanticLabel: Templates.reportLink,
+                      onPressed: () => _share(context, view),
+                    ),
+          ],
           children: [
             SegmentedPicker<InsightsPeriod>(
               key: const Key('insights.period'),
@@ -36,28 +52,70 @@ class InsightsTab extends StatelessWidget {
                   SegmentOption(p, p.label),
               ],
               selected: state.period,
-              onChanged: cubit.select,
+              onChanged: (p) {
+                report.clearError();
+                cubit.select(p);
+              },
             ),
+            if (report.state.shareError case final error?) ...[
+              const SizedBox(height: 12),
+              ErrorBanner(
+                key: const Key('insights.shareError'),
+                message: error,
+              ),
+            ],
             if (view == null)
               const Padding(
                 padding: EdgeInsets.only(top: 48),
                 child: LoadingState(),
               )
-            else if (!view.hasData)
-              ..._empty(context, view)
-            else
-              ..._content(context, view),
+            else ...[
+              SizedBox(height: context.steady.space.l + 2),
+              DayPager(
+                key: const Key('insights.pager'),
+                compact: true,
+                dateLine: view.dates,
+                dayName: view.title,
+                previousLabel: view.earlierLabel,
+                nextLabel: view.laterLabel,
+                onPrevious: () {
+                  report.clearError();
+                  cubit.earlier();
+                },
+                onNext: view.page.isCurrent
+                    ? null
+                    : () {
+                        report.clearError();
+                        cubit.later();
+                      },
+              ),
+              if (!view.hasData)
+                ..._empty(context, view)
+              else
+                ..._content(context, view),
+            ],
           ],
         );
       },
     );
   }
 
+  Future<void> _share(BuildContext context, InsightsView view) async {
+    final report = context.read<ReportCubit>();
+    final name = context.read<SettingsCubit>().state.settings.reportName;
+    final chosen = await showShareSheet(
+      context,
+      options: shareOptions(view, report.inputs.clock()),
+      reportName: name,
+    );
+    if (chosen != null) await report.share(chosen.period);
+  }
+
   List<Widget> _empty(BuildContext context, InsightsView view) => [
     const SizedBox(height: 24),
     EmptyState(
       key: const Key('insights.empty'),
-      title: AppLocalizations.of(context).tabInsightsTitle,
+      title: Templates.insightsEmpty,
       message: view.basis,
     ),
     // Something to read while the numbers are not there yet.
@@ -67,8 +125,6 @@ class InsightsTab extends StatelessWidget {
       padding: EdgeInsets.only(top: 16),
     ),
     const SizedBox(height: 16),
-    _reportLinks(context),
-    const SizedBox(height: 16),
     Disclaimer(view.footer),
   ];
 
@@ -76,6 +132,7 @@ class InsightsTab extends StatelessWidget {
     final t = context.steady;
     final c = t.colors;
     final tir = view.timeInRange;
+    final cubit = context.read<InsightsCubit>();
     final legend = t.type.caption.copyWith(
       fontWeight: FontWeight.w400,
       letterSpacing: 0,
@@ -83,7 +140,7 @@ class InsightsTab extends StatelessWidget {
     );
     void info(InsightsMetric m) => showMetricInfo(context, view.info(m));
     return [
-      SizedBox(height: t.space.xxl - 2),
+      SizedBox(height: t.space.l),
       Pressable(
         key: const Key('insights.tir'),
         minSize: 0,
@@ -120,6 +177,18 @@ class InsightsTab extends StatelessWidget {
           ],
         ),
       ),
+      if (view.comparison case final comparison?) ...[
+        SizedBox(height: t.space.xs),
+        ChangeLine(
+          comparison,
+          key: const Key('insights.change'),
+          direction: switch (view.change!) {
+            RangeChange.up => ChangeDirection.up,
+            RangeChange.down => ChangeDirection.down,
+            RangeChange.same => ChangeDirection.same,
+          },
+        ),
+      ],
       SizedBox(height: t.space.m + 2),
       TimeInRangeBar(
         semanticLabel: view.timeInRangeSemantics,
@@ -152,7 +221,12 @@ class InsightsTab extends StatelessWidget {
             framed: false,
             tiles: [
               for (final m in view.metrics)
-                MetricTile(value: m.value, suffix: m.suffix, label: m.label),
+                MetricTile(
+                  value: m.value,
+                  suffix: m.suffix,
+                  label: m.label,
+                  note: m.previous,
+                ),
             ],
             tileKeys: [
               for (final m in view.metrics)
@@ -163,6 +237,42 @@ class InsightsTab extends StatelessWidget {
           ),
         ],
       ),
+      if (view.weeks.isNotEmpty) ...[
+        const SectionHeader(Templates.sectionWeeks),
+        Builder(
+          builder: (context) => WeekBars(
+            key: const Key('insights.weeks'),
+            bars: [
+              for (final w in view.weeks)
+                WeekBarData(
+                  value: w.value,
+                  fraction: w.fraction,
+                  label: w.label,
+                  semanticLabel: w.semantics,
+                  current: w.current,
+                ),
+            ],
+            barKeys: [
+              for (var i = 0; i < view.weeks.length; i++)
+                Key('insights.week.$i'),
+            ],
+            // Opens the week and goes back to the top, where it starts.
+            onTap: (i) {
+              cubit.open(view.weeks[i].page);
+              Scrollable.maybeOf(context)?.position.animateTo(
+                0,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOut,
+              );
+            },
+          ),
+        ),
+        SizedBox(height: t.space.s),
+        Text(
+          Templates.weeksHint,
+          style: t.type.footnote.copyWith(color: c.labelTertiary),
+        ),
+      ],
       const SectionHeader(Templates.sectionPatterns),
       if (view.patterns.isEmpty)
         const InsightSentence(Templates.patternsNone)
@@ -208,39 +318,14 @@ class InsightsTab extends StatelessWidget {
       ReadSuggestionRow(
         place: 'insights',
         triggers: view.readTriggers,
-        padding: EdgeInsets.only(top: t.space.l),
+        padding: EdgeInsets.only(top: t.space.m),
       ),
-      SizedBox(height: t.space.m),
-      _reportLinks(context),
       SizedBox(height: t.space.l),
       Disclaimer('${view.basis} ${view.footer}'),
     ];
   }
-
-  Widget _reportLinks(BuildContext context) => Panel(
-    children: [
-      LinkRow(
-        key: const Key('insights.report'),
-        title: Templates.reportLink,
-        subtitle: Templates.reportLinkBody,
-        framed: false,
-        onTap: () => context.push(Routes.insightsReport),
-      ),
-      LinkRow(
-        key: const Key('insights.weekly'),
-        title: Templates.weeklyLink,
-        subtitle: Templates.weeklyLinkBody,
-        framed: false,
-        onTap: () => context.push(Routes.insightsWeek),
-      ),
-    ],
-  );
 }
 
-/// The shares outside the range under the bar, each with the colour of its
-/// part of the bar: below the range on the left, above it on the right,
-/// where those parts of the bar are. [shares] is very low, low, high, very
-/// high, as [InsightsView.legend] gives them.
 class _Legend extends StatelessWidget {
   const _Legend(this.shares, {required this.style});
 

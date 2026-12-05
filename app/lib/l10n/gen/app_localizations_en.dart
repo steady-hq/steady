@@ -78,7 +78,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourInsightsBody =>
-      'Time in range, your typical day and a weekly summary you can share.';
+      'Time in range, your typical day and a report you can share as a PDF.';
 
   @override
   String get tourReadsTitle => 'Short reads when they fit';

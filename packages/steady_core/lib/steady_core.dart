@@ -15,7 +15,6 @@ export 'src/ids.dart';
 export 'src/insights/build_insights.dart';
 export 'src/insights/insight.dart';
 export 'src/insights/insight_thresholds.dart';
-export 'src/insights/weekly_summary.dart';
 export 'src/meals/meal_response.dart';
 export 'src/meals/unlogged_rises.dart';
 export 'src/metrics/agp.dart';

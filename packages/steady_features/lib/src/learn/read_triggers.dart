@@ -57,7 +57,7 @@ abstract final class ReadTrigger {
   /// the numbers gets no label of its own: one read can suit several, and
   /// "About time in range" over a read on sick days would be wrong.
   static String? reason(String? trigger) => switch (trigger) {
-    weeklySummary => 'About your week',
+    weeklySummary => 'About your summary',
     firstWeek => 'For your first days',
     noData => 'While you wait for readings',
     _ => null,
@@ -107,6 +107,8 @@ abstract final class ReadTrigger {
       if (stats.timeBelowRange > Duration.zero) lowReading,
       if (cv != null && cv >= variableCv) highVariability,
       if (stats.timeInRanges.inRange >= periodInRange) highTimeInRange,
+      // Insights is the summary of a period, and shares it as a report.
+      weeklySummary,
     ];
   }
 

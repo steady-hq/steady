@@ -198,7 +198,12 @@ class GlucoseReadout {
 
 @immutable
 class MetricTile {
-  const MetricTile({required this.value, required this.label, this.suffix});
+  const MetricTile({
+    required this.value,
+    required this.label,
+    this.suffix,
+    this.note,
+  });
 
   /// e.g. "74".
   final String value;
@@ -209,15 +214,19 @@ class MetricTile {
   /// e.g. "In range".
   final String label;
 
+  /// A quiet line under the label, e.g. "was 136".
+  final String? note;
+
   @override
   bool operator ==(Object other) =>
       other is MetricTile &&
       other.value == value &&
       other.suffix == suffix &&
-      other.label == label;
+      other.label == label &&
+      other.note == note;
 
   @override
-  int get hashCode => Object.hash(value, suffix, label);
+  int get hashCode => Object.hash(value, suffix, label, note);
 }
 
 /// Fractions of time in each band; they should sum to 1.

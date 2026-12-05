@@ -181,6 +181,16 @@ void main() {
       );
       await c.close();
     });
+
+    test('saves the report name trimmed', () async {
+      final store = InMemorySettingsStore(const AppSettings());
+      final c = SettingsCubit(store: store, catalog: SourceCatalog([]));
+      await c.setReportName('  Jordan Lee ');
+      expect((await store.read()).reportName, 'Jordan Lee');
+      await c.setReportName('');
+      expect((await store.read()).reportName, '');
+      await c.close();
+    });
   });
 
   group('SourcesCubit and SetupCubit', () {

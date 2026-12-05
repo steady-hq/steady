@@ -207,7 +207,11 @@ class DayPager extends StatelessWidget {
     required this.onNext,
     this.previousLabel = 'Previous day',
     this.nextLabel = 'Next day',
+    this.compact = false,
   });
+
+  /// A smaller title, for a pager under a page's own large title.
+  final bool compact;
 
   /// e.g. "29 November".
   final String dateLine;
@@ -239,7 +243,10 @@ class DayPager extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   dayName,
-                  style: t.type.largeTitle.copyWith(color: c.labelPrimary),
+                  style: (compact ? t.type.title2 : t.type.largeTitle).copyWith(
+                    color: c.labelPrimary,
+                    fontWeight: compact ? FontWeight.w700 : null,
+                  ),
                 ),
               ],
             ),

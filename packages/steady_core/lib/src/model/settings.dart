@@ -17,6 +17,7 @@ final class AppSettings {
     this.chartHintSeen = false,
     this.liveActivity = false,
     this.onlineReads = true,
+    this.reportName = '',
   });
 
   final GlucoseUnit unit;
@@ -48,6 +49,10 @@ final class AppSettings {
   /// person). Off: only the reads that came with the app.
   final bool onlineReads;
 
+  /// The name printed at the top of a shared report; empty for none.
+  /// Kept only on this phone.
+  final String reportName;
+
   AppSettings copyWith({
     GlucoseUnit? unit,
     TargetRange? targetRange,
@@ -58,6 +63,7 @@ final class AppSettings {
     bool? chartHintSeen,
     bool? liveActivity,
     bool? onlineReads,
+    String? reportName,
   }) => AppSettings(
     unit: unit ?? this.unit,
     targetRange: targetRange ?? this.targetRange,
@@ -68,6 +74,7 @@ final class AppSettings {
     chartHintSeen: chartHintSeen ?? this.chartHintSeen,
     liveActivity: liveActivity ?? this.liveActivity,
     onlineReads: onlineReads ?? this.onlineReads,
+    reportName: reportName ?? this.reportName,
   );
 
   @override
@@ -81,7 +88,8 @@ final class AppSettings {
       other.onboardingComplete == onboardingComplete &&
       other.chartHintSeen == chartHintSeen &&
       other.liveActivity == liveActivity &&
-      other.onlineReads == onlineReads;
+      other.onlineReads == onlineReads &&
+      other.reportName == reportName;
 
   @override
   int get hashCode => Object.hash(
@@ -94,5 +102,6 @@ final class AppSettings {
     chartHintSeen,
     liveActivity,
     onlineReads,
+    reportName,
   );
 }

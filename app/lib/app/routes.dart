@@ -5,8 +5,6 @@ abstract final class Routes {
 
   static const today = '/today';
   static const insights = '/insights';
-  static const insightsWeek = '/insights/week';
-  static const insightsReport = '/insights/report';
   static String snack(String id) => '/read/$id';
 
   /// The quick-add sheet; [kind] preselects meal, activity or note.

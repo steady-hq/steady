@@ -6,25 +6,34 @@ import 'fixtures.dart';
 
 InsightsView compute(
   GlucoseSeries series, {
-  InsightsPeriod period = InsightsPeriod.twoWeeks,
+  InsightsPage page = lastWeek,
   AppSettings settings = const AppSettings(),
   bool use24h = true,
 }) => InsightsView.compute(
   series: series,
-  period: period,
+  page: page,
   now: now,
   settings: settings,
   use24h: use24h,
 );
 
+/// 23 to 29 Nov 2026: the last full week before [now].
+const lastWeek = InsightsPage(InsightsPeriod.week, 1);
+
 /// Every string a view shows, for the wording scan.
 List<String> strings(InsightsView v) => [
+  v.title,
+  v.dates,
+  v.earlierLabel,
+  v.laterLabel,
+  ?v.comparison,
   v.timeInRangeValue,
   v.rangeCaption,
   ?v.rangeGoal,
   v.timeInRangeSemantics,
   ...v.legend,
-  for (final m in v.metrics) ...[m.label, m.value],
+  for (final m in v.metrics) ...[m.label, m.value, ?m.previous],
+  for (final w in v.weeks) ...[w.label, w.semantics],
   ?v.earlyEstimate,
   v.agpSemantics,
   ?v.overnight,
@@ -80,7 +89,7 @@ void main() {
     });
   });
 
-  group('two steady weeks at 100 mg/dL', () {
+  group('a steady week at 100 mg/dL', () {
     final v = compute(days(14));
 
     test('time in range and legend', () {
@@ -94,14 +103,14 @@ void main() {
 
     test('metric strip', () {
       expect(v.metrics.map((m) => m.toString()), [
-        'Average: 100',
-        'GMI: 5.7%',
-        'Variability: 0%',
-        'Sensor data: 100%',
+        'Average: 100 (was 100)',
+        'GMI: 5.7% (was 5.7)',
+        'Variability: 0% (was 0)',
+        'Sensor data: 100% (was 94)',
       ]);
     });
 
-    test('a full 14 days is not an early estimate', () {
+    test('a week never carries the early-estimate line', () {
       expect(v.earlyEstimate, isNull);
     });
 
@@ -116,7 +125,7 @@ void main() {
     test('overnight combines the nights of the period', () {
       expect(
         v.overnight,
-        'From 00:00 to 06:00, over 14 nights: time in range 100%, average '
+        'From 00:00 to 06:00, over 7 nights: time in range 100%, average '
         'glucose 100 mg/dL. Nights with time below 70 mg/dL for 15 min or '
         'longer: 0.',
       );
@@ -124,7 +133,7 @@ void main() {
 
     test('imported sleep adds the glucose while asleep', () {
       final nights = [
-        for (var d = 1; d <= 3; d++)
+        for (var d = 2; d <= 4; d++)
           ActivitySample(
             start: DateTime(now.year, now.month, now.day - d, 23),
             end: DateTime(now.year, now.month, now.day - d + 1, 6),
@@ -134,7 +143,7 @@ void main() {
       ];
       final withSleep = InsightsView.compute(
         series: days(14),
-        period: InsightsPeriod.twoWeeks,
+        page: lastWeek,
         now: now,
         samples: nights,
       );
@@ -147,9 +156,32 @@ void main() {
       );
     });
 
+    test('a night counts on the page its morning falls in', () {
+      // Sunday 29 Nov 23:00 to Monday 30 Nov 06:00.
+      final night = [
+        ActivitySample(
+          start: DateTime(2026, 11, 29, 23),
+          end: DateTime(2026, 11, 30, 6),
+          kind: ActivitySampleKind.sleep,
+          value: 420,
+        ),
+      ];
+      InsightsView on(InsightsPage page) => InsightsView.compute(
+        series: days(14),
+        page: page,
+        now: now,
+        samples: night,
+      );
+      expect(
+        on(const InsightsPage(InsightsPeriod.week)).overnight,
+        contains('Sleep data for 1 night'),
+      );
+      expect(on(lastWeek).overnight, isNot(contains('Sleep data')));
+    });
+
     test('a night written as many short stages counts as one night', () {
       final stages = [
-        for (var d = 1; d <= 2; d++) ...[
+        for (var d = 2; d <= 3; d++) ...[
           ActivitySample(
             start: DateTime(now.year, now.month, now.day - d, 23),
             end: DateTime(now.year, now.month, now.day - d + 1, 2),
@@ -166,7 +198,7 @@ void main() {
       ];
       final v = InsightsView.compute(
         series: days(14),
-        period: InsightsPeriod.twoWeeks,
+        page: lastWeek,
         now: now,
         samples: stages,
       );
@@ -174,33 +206,44 @@ void main() {
     });
 
     test('basis and footer', () {
-      expect(v.basis, 'Based on sensor data from the last 14 days.');
+      expect(v.basis, 'Based on sensor data from 23 Nov to 29 Nov.');
       expect(v.footer, Templates.footer);
     });
   });
 
   group('early estimate', () {
-    test('a 7-day period is always an early estimate', () {
-      final v = compute(days(14), period: InsightsPeriod.week);
-      expect(v.earlyEstimate, InsightCopy().earlyEstimate);
-      expect(v.earlyEstimate, startsWith('Early estimate'));
-    });
-
-    test('14 days with 5 days of data is an early estimate', () {
-      final v = compute(days(5));
-      expect(v.metrics.last.value, '36');
-      expect(v.earlyEstimate, isNotNull);
+    test('a few days of this month are an early estimate; a week never', () {
+      expect(
+        compute(
+          days(14),
+          page: const InsightsPage(InsightsPeriod.month),
+        ).earlyEstimate,
+        InsightCopy().earlyEstimate,
+      );
+      expect(
+        compute(
+          days(14),
+          page: const InsightsPage(InsightsPeriod.week),
+        ).earlyEstimate,
+        isNull,
+      );
     });
 
     test('90 days with 14 days of data is an early estimate', () {
-      final v = compute(days(14), period: InsightsPeriod.quarter);
+      final v = compute(
+        days(14),
+        page: const InsightsPage(InsightsPeriod.quarter),
+      );
       expect(v.earlyEstimate, isNotNull);
-      expect(v.basis, 'Based on sensor data from the last 90 days.');
+      expect(v.basis, 'Based on sensor data from 7 Sep to today.');
     });
 
-    test('30 full days is not', () {
+    test('a full month is not', () {
       expect(
-        compute(days(30), period: InsightsPeriod.month).earlyEstimate,
+        compute(
+          days(70),
+          page: const InsightsPage(InsightsPeriod.month, 1),
+        ).earlyEstimate,
         isNull,
       );
     });
@@ -216,7 +259,7 @@ void main() {
     expect(v.hasAgp, isFalse);
     expect(v.overnight, isNull);
     expect(v.patterns, isEmpty);
-    expect(v.basis, 'No sensor readings in the last 14 days.');
+    expect(v.basis, 'No sensor readings from 23 Nov to 29 Nov.');
   });
 
   test('half high, half in range', () {
@@ -232,7 +275,7 @@ void main() {
     final v = compute(
       days(14, value: (t) => t.hour == 2 && t.minute < 30 ? 60 : 110),
     );
-    expect(v.overnight, contains('for 15 min or longer: 14.'));
+    expect(v.overnight, contains('for 15 min or longer: 7.'));
     expect(v.legend[1], isNot('Low 0%'));
   });
 
@@ -284,7 +327,14 @@ void main() {
   test('nothing the screen says breaks the wording rules', () {
     for (final v in [
       compute(days(15, value: (t) => t.hour >= 18 ? 230 : 110)),
-      compute(GlucoseSeries.empty, period: InsightsPeriod.week),
+      compute(
+        GlucoseSeries.empty,
+        page: const InsightsPage(InsightsPeriod.week),
+      ),
+      compute(
+        days(100, value: (t) => t.day.isEven ? 190 : 110),
+        page: const InsightsPage(InsightsPeriod.quarter),
+      ),
       compute(
         days(5, value: (t) => t.hour == 2 ? 50 : 120),
         settings: const AppSettings(unit: GlucoseUnit.mmol),
@@ -301,7 +351,160 @@ void main() {
     expect(compute(days(14)), compute(days(14)));
     expect(
       compute(days(14)),
-      isNot(compute(days(14), period: InsightsPeriod.week)),
+      isNot(compute(days(14), page: const InsightsPage(InsightsPeriod.week))),
     );
+  });
+
+  group('pages', () {
+    String title(InsightsPeriod p, [int back = 0]) =>
+        compute(GlucoseSeries.empty, page: InsightsPage(p, back)).title;
+    String dates(InsightsPeriod p, [int back = 0]) =>
+        compute(GlucoseSeries.empty, page: InsightsPage(p, back)).dates;
+
+    test('weeks', () {
+      expect(title(InsightsPeriod.week), 'This week');
+      expect(dates(InsightsPeriod.week), '30 Nov to today');
+      expect(title(InsightsPeriod.week, 1), 'Last week');
+      expect(dates(InsightsPeriod.week, 1), '23 Nov to 29 Nov');
+      expect(title(InsightsPeriod.week, 2), 'Week of 16 Nov');
+    });
+
+    test('months, with the year once it is not this one', () {
+      expect(title(InsightsPeriod.month), 'November');
+      expect(dates(InsightsPeriod.month), '1 Nov to today');
+      expect(title(InsightsPeriod.month, 1), 'October');
+      expect(dates(InsightsPeriod.month, 1), '1 Oct to 31 Oct');
+      expect(title(InsightsPeriod.month, 11), 'December 2025');
+    });
+
+    test('90 days are thirteen weeks ending with this one', () {
+      expect(title(InsightsPeriod.quarter), 'Last 90 days');
+      expect(dates(InsightsPeriod.quarter), '7 Sep to today');
+      expect(title(InsightsPeriod.quarter, 1), '90 days to 6 Sep');
+    });
+
+    test('arrow labels name the period', () {
+      final v = compute(GlucoseSeries.empty);
+      expect(v.earlierLabel, 'Previous week');
+      expect(v.laterLabel, 'Next week');
+      final q = compute(
+        GlucoseSeries.empty,
+        page: const InsightsPage(InsightsPeriod.quarter),
+      );
+      expect(q.earlierLabel, 'Previous 90 days');
+    });
+  });
+
+  group('against the period before', () {
+    // Before 23 Nov: even hours at 200 (half in range); after: all 100.
+    final better = days(
+      21,
+      value: (t) =>
+          t.isBefore(DateTime(2026, 11, 23)) && t.hour.isEven ? 200 : 100,
+    );
+
+    test('up, in whole points, with the earlier figure', () {
+      final v = compute(better);
+      expect(v.comparison, 'Up 50 points from the week before (50%)');
+      expect(v.change, RangeChange.up);
+    });
+
+    test('the current page compares with last week', () {
+      final v = compute(
+        days(14, value: (t) => t.isBefore(DateTime(2026, 11, 30)) ? 100 : 200),
+        page: const InsightsPage(InsightsPeriod.week),
+      );
+      expect(v.comparison, 'Down 100 points from last week (100%)');
+      expect(v.change, RangeChange.down);
+    });
+
+    test('same', () {
+      final v = compute(days(21));
+      expect(v.comparison, 'Same as the week before (100%)');
+      expect(v.change, RangeChange.same);
+    });
+
+    test('a single point is singular', () {
+      // One hour at 200 in the week before: 167 of 168 hours in range.
+      final v = compute(
+        days(
+          21,
+          value: (t) =>
+              t.isBefore(DateTime(2026, 11, 23)) && t.day == 20 && t.hour == 3
+              ? 200
+              : 100,
+        ),
+      );
+      expect(v.comparison, 'Up 1 point from the week before (99%)');
+    });
+
+    test('nothing to compare without readings before', () {
+      final v = compute(days(7, until: DateTime(2026, 11, 30)));
+      expect(v.comparison, isNull);
+      expect(v.change, isNull);
+      expect(v.metrics.map((m) => m.previous), everyElement(isNull));
+    });
+
+    test('each number carries the earlier one', () {
+      final v = compute(better);
+      expect(v.metrics.map((m) => m.previous), [
+        'was 150',
+        'was 6.9',
+        'was 33',
+        'was 100',
+      ]);
+    });
+
+    test('the page itself replaces the week-over-week pattern', () {
+      final v = compute(better);
+      expect(
+        v.patterns.map((p) => p.title),
+        isNot(contains(Templates.weekTitle)),
+      );
+    });
+  });
+
+  group('week by week on the 90-day page', () {
+    final v = compute(
+      days(14),
+      page: const InsightsPage(InsightsPeriod.quarter),
+    );
+
+    test('thirteen weeks, oldest first, ending with this one', () {
+      expect(v.weeks, hasLength(13));
+      expect(v.weeks.first.page, const InsightsPage(InsightsPeriod.week, 12));
+      expect(v.weeks.last.page, const InsightsPage(InsightsPeriod.week));
+      expect(v.weeks.last.current, isTrue);
+      expect(v.weeks.where((w) => w.current), hasLength(1));
+    });
+
+    test('weeks without readings have no bar', () {
+      expect(v.weeks.first.fraction, isNull);
+      expect(v.weeks.first.value, '–');
+      expect(v.weeks.first.semantics, 'Week of 7 Sep: no readings');
+      expect(v.weeks[11].value, '100');
+      expect(v.weeks[11].fraction, 1);
+      expect(v.weeks[11].semantics, 'Week of 23 Nov: 100%');
+    });
+
+    test('every third week and the last are labelled', () {
+      expect(v.weeks.map((w) => w.label), [
+        '7 Sep', '', '', '28 Sep', '', '', '19 Oct', //
+        '', '', '9 Nov', '', '', '30 Nov',
+      ]);
+    });
+
+    test('an earlier 90 days shows its own weeks', () {
+      final q = compute(
+        days(14),
+        page: const InsightsPage(InsightsPeriod.quarter, 1),
+      );
+      expect(q.weeks.last.page, const InsightsPage(InsightsPeriod.week, 13));
+      expect(q.weeks.any((w) => w.current), isFalse);
+    });
+
+    test('other pages have none', () {
+      expect(compute(days(14)).weeks, isEmpty);
+    });
   });
 }

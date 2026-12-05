@@ -405,6 +405,7 @@ void settingsStoreContract({
       onboardingComplete: true,
       liveActivity: true,
       onlineReads: false,
+      reportName: 'Jordan Lee',
     );
 
     test('reads defaults before anything is written', () async {

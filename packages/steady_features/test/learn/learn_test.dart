@@ -198,12 +198,16 @@ void main() {
     test('in range, variable, with lows', () {
       expect(ReadTrigger.forPeriod(stats((_) => 110)), [
         ReadTrigger.highTimeInRange,
+        ReadTrigger.weeklySummary,
       ]);
       expect(ReadTrigger.forPeriod(stats((t) => t.hour.isEven ? 60 : 240)), [
         ReadTrigger.lowReading,
         ReadTrigger.highVariability,
+        ReadTrigger.weeklySummary,
       ]);
-      expect(ReadTrigger.forPeriod(stats((_) => 250)), isEmpty);
+      expect(ReadTrigger.forPeriod(stats((_) => 250)), [
+        ReadTrigger.weeklySummary,
+      ]);
     });
   });
 
@@ -214,7 +218,10 @@ void main() {
         ReadTrigger.reason(ReadTrigger.noData),
         'While you wait for readings',
       );
-      expect(ReadTrigger.reason(ReadTrigger.weeklySummary), 'About your week');
+      expect(
+        ReadTrigger.reason(ReadTrigger.weeklySummary),
+        'About your summary',
+      );
       // One read can suit several of these, so the read's topic is shown.
       for (final t in [
         ReadTrigger.highTimeInRange,

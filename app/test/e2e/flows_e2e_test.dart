@@ -27,10 +27,7 @@ void main() {
   testWidgets('about Steady in the Library', onPhone(aboutSteadyInLibrary));
   testWidgets('connect the demo source', onPhone(connectDemoSource));
   testWidgets('choose a target range', onPhone(chooseTargetRange));
-  testWidgets(
-    'browse insights and share a week',
-    onPhone(browseInsightsAndShareWeek),
-  );
+  testWidgets('browse insights by week', onPhone(browseInsights));
   testWidgets('share a glucose report', onPhone(shareGlucoseReport));
   testWidgets('new reads from the site', onPhone(newReadsFromTheSite));
   testWidgets(

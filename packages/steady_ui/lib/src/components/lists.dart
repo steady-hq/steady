@@ -80,7 +80,10 @@ class MetricStrip extends StatelessWidget {
       final first = i % perRow == 0, last = i % perRow == perRow - 1;
       return _tappable(
         i,
-        '${tiles[i].label}: ${tiles[i].value}${tiles[i].suffix ?? ''}',
+        [
+          '${tiles[i].label}: ${tiles[i].value}${tiles[i].suffix ?? ''}',
+          ?tiles[i].note,
+        ].join(', '),
         Container(
           padding: EdgeInsets.fromLTRB(
             first ? 0 : t.space.m,
@@ -129,6 +132,21 @@ class MetricStrip extends StatelessWidget {
                   style: t.type.micro.copyWith(color: c.labelTertiary),
                 ),
               ),
+              if (tiles[i].note case final note?) ...[
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    note,
+                    maxLines: 1,
+                    style: t.type.micro.copyWith(
+                      letterSpacing: 0,
+                      color: c.labelSecondary,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -714,6 +732,7 @@ class TextFieldRow extends StatelessWidget {
     required this.placeholder,
     required this.semanticLabel,
     this.controller,
+    this.focusNode,
     this.title,
     this.unit,
     this.keyboardType,
@@ -729,6 +748,7 @@ class TextFieldRow extends StatelessWidget {
   final String placeholder;
   final String semanticLabel;
   final TextEditingController? controller;
+  final FocusNode? focusNode;
 
   /// Optional label on the left; the field then aligns right.
   final String? title;
@@ -763,6 +783,7 @@ class TextFieldRow extends StatelessWidget {
       textField: true,
       child: CupertinoTextField.borderless(
         controller: controller,
+        focusNode: focusNode,
         placeholder: placeholder,
         keyboardType:
             keyboardType ?? (_multiline ? TextInputType.multiline : null),

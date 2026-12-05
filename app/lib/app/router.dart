@@ -9,14 +9,12 @@ import 'package:steady_features/steady_features.dart';
 import '../features/diagnostics/diagnostics_screen.dart';
 import '../features/settings/feature_flags_screen.dart';
 import '../features/insights/insights_tab.dart';
-import '../features/insights/weekly_summary_screen.dart';
 import '../features/learn/about_screens.dart';
 import '../features/learn/library_screen.dart';
 import '../features/learn/snack_screen.dart';
 import '../features/log/log_sheet.dart';
 import '../features/log/sheet_page.dart';
 import '../features/onboarding/onboarding_screen.dart';
-import '../features/report/report_screen.dart';
 import '../features/settings/open_source_screen.dart';
 import '../features/settings/range_about_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -323,8 +321,7 @@ StatefulShellBranch _settings(
   ],
 );
 
-/// The Insights tab, and the weekly summary and Share report pushed from
-/// it.
+/// The Insights tab, which also shares the glucose report.
 StatefulShellBranch _insights(AppDependencies deps) {
   final render = systemReportRenderer();
   String? sourceName(SourceId? id) => deps.catalog.byId(id)?.name;
@@ -332,47 +329,30 @@ StatefulShellBranch _insights(AppDependencies deps) {
     routes: [
       GoRoute(
         path: Routes.insights,
-        pageBuilder: (context, state) => NoTransitionPage(
-          child: BlocProvider(
-            create: (_) => InsightsCubit(
-              inputs: deps.insights,
-              use24h: MediaQuery.alwaysUse24HourFormatOf(context),
-            )..start(),
-            child: const InsightsTab(),
-          ),
-        ),
-        routes: [
-          GoRoute(
-            path: 'week',
-            pageBuilder: (context, state) => CupertinoPage(
-              child: BlocProvider(
-                create: (_) => WeeklySummaryCubit(
-                  inputs: deps.insights,
-                  render: render,
-                  sharer: deps.reportSharer,
-                  sourceName: sourceName,
-                  use24h: MediaQuery.alwaysUse24HourFormatOf(context),
-                )..start(),
-                child: const WeeklySummaryScreen(),
-              ),
+        pageBuilder: (context, state) {
+          final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
+          return NoTransitionPage(
+            child: MultiBlocProvider(
+              providers: [
+                BlocProvider(
+                  create: (_) =>
+                      InsightsCubit(inputs: deps.insights, use24h: use24h)
+                        ..start(),
+                ),
+                BlocProvider(
+                  create: (_) => ReportCubit(
+                    inputs: deps.insights,
+                    render: render,
+                    sharer: deps.reportSharer,
+                    sourceName: sourceName,
+                    use24h: use24h,
+                  ),
+                ),
+              ],
+              child: const InsightsTab(),
             ),
-          ),
-          GoRoute(
-            path: 'report',
-            pageBuilder: (context, state) => CupertinoPage(
-              child: BlocProvider(
-                create: (_) => ReportCubit(
-                  inputs: deps.insights,
-                  render: render,
-                  sharer: deps.reportSharer,
-                  sourceName: sourceName,
-                  use24h: MediaQuery.alwaysUse24HourFormatOf(context),
-                )..start(),
-                child: const ReportScreen(),
-              ),
-            ),
-          ),
-        ],
+          );
+        },
       ),
     ],
   );

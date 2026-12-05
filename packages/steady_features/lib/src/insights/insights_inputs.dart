@@ -23,7 +23,7 @@ final class InsightsData {
 }
 
 /// Reads [InsightsData] from the repositories and tells when any of them
-/// changed. Shared by the Insights and weekly summary Cubits.
+/// changed. Shared by the Insights and report Cubits.
 final class InsightsInputs {
   InsightsInputs({
     required this.readings,

@@ -102,15 +102,19 @@ Future<ReportFonts> fonts() async {
   );
 }
 
-ClinicReport report(
-  ReportLength length, {
-  GlucoseUnit unit = GlucoseUnit.mgdl,
-}) => ClinicReport.compute(
-  data: sampleData(unit: unit),
-  period: length.periodAt(now),
-  now: now,
-  sourceName: 'LibreLinkUp',
-);
+/// The [n] days with today, ending now.
+TimeRange last(int n) {
+  final today = DateTime(now.year, now.month, now.day);
+  return TimeRange(DateTime(today.year, today.month, today.day - (n - 1)), now);
+}
+
+ClinicReport report(TimeRange period, {GlucoseUnit unit = GlucoseUnit.mgdl}) =>
+    ClinicReport.compute(
+      data: sampleData(unit: unit),
+      period: period,
+      now: now,
+      sourceName: 'LibreLinkUp',
+    );
 
 int pageCount(List<int> bytes) =>
     RegExp(r'/Type\s*/Page\b').allMatches(latin1.decode(bytes)).length;
@@ -124,7 +128,7 @@ void main() {
     () async {
       final texts = <String>[];
       final bytes = await buildReportPdf(
-        report(ReportLength.twoWeeks),
+        report(last(14)),
         fonts: f,
         name: 'Jordan Lee',
         format: PdfPageFormat.letter,
@@ -165,7 +169,7 @@ void main() {
   test('without a name the header has only the date', () async {
     final texts = <String>[];
     await buildReportPdf(
-      report(ReportLength.week),
+      report(last(7)),
       fonts: f,
       compress: false,
       onText: texts.add,
@@ -175,7 +179,7 @@ void main() {
   });
 
   test('90 days runs the table over more pages', () async {
-    final bytes = await buildReportPdf(report(ReportLength.quarter), fonts: f);
+    final bytes = await buildReportPdf(report(last(90)), fonts: f);
     expect(pageCount(bytes), greaterThan(3));
     _maybeWrite('report-90d.pdf', bytes);
   });
@@ -183,7 +187,7 @@ void main() {
   test('mmol/L and A4', () async {
     final texts = <String>[];
     final bytes = await buildReportPdf(
-      report(ReportLength.month, unit: GlucoseUnit.mmol),
+      report(last(30), unit: GlucoseUnit.mmol),
       fonts: f,
       onText: texts.add,
     );
@@ -193,7 +197,7 @@ void main() {
   });
 
   test('only the glyphs used are embedded, so the file stays small', () async {
-    final bytes = await buildReportPdf(report(ReportLength.twoWeeks), fonts: f);
+    final bytes = await buildReportPdf(report(last(14)), fonts: f);
     expect(bytes.length, lessThan(400 * 1024));
   });
 

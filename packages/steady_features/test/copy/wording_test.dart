@@ -47,11 +47,6 @@ List<String> renderEverything() {
       final text = copy.insight(i);
       out.addAll([text.title, text.body]);
     }
-    for (final week in [sampleWeek(), sampleWeek(empty: true)]) {
-      for (final row in copy.weeklyRows(week)) {
-        out.addAll([row.label, row.value, ?row.note]);
-      }
-    }
     for (final section in copy.methodology()) {
       out.addAll([section.title, section.body]);
     }

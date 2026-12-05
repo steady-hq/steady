@@ -223,7 +223,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourInsightsBody.
   ///
   /// In en, this message translates to:
-  /// **'Time in range, your typical day and a weekly summary you can share.'**
+  /// **'Time in range, your typical day and a report you can share as a PDF.'**
   String get tourInsightsBody;
 
   /// No description provided for @tourReadsTitle.

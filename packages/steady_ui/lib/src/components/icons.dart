@@ -21,8 +21,13 @@ enum SteadyGlyph {
   close,
   warning,
   arrowRight,
+  arrowUp,
+  arrowDown,
   info,
   moon,
+
+  /// The system share mark: a tray with an arrow out of it.
+  share,
 }
 
 /// A stroke icon. Decorative by default; pass [semanticLabel] to expose it.
@@ -185,6 +190,33 @@ class _GlyphPainter extends CustomPainter {
           ..moveTo(14, 7)
           ..lineTo(19, 12)
           ..lineTo(14, 17);
+      case SteadyGlyph.arrowUp:
+        path
+          ..moveTo(12, 19)
+          ..lineTo(12, 5)
+          ..moveTo(7, 10)
+          ..lineTo(12, 5)
+          ..lineTo(17, 10);
+      case SteadyGlyph.arrowDown:
+        path
+          ..moveTo(12, 5)
+          ..lineTo(12, 19)
+          ..moveTo(7, 14)
+          ..lineTo(12, 19)
+          ..lineTo(17, 14);
+      case SteadyGlyph.share:
+        path
+          ..moveTo(8.5, 9.5)
+          ..lineTo(6, 9.5)
+          ..lineTo(6, 20)
+          ..lineTo(18, 20)
+          ..lineTo(18, 9.5)
+          ..lineTo(15.5, 9.5)
+          ..moveTo(12, 3.5)
+          ..lineTo(12, 14)
+          ..moveTo(8.5, 7)
+          ..lineTo(12, 3.5)
+          ..lineTo(15.5, 7);
       case SteadyGlyph.info:
         path
           ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 9))

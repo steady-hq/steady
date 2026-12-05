@@ -7,7 +7,7 @@ import 'package:steady_features/steady_features.dart';
 import 'package:steady/app/dependencies.dart';
 import 'package:steady/app/links.dart';
 import 'package:steady/app/routes.dart';
-import 'package:steady/features/insights/weekly_summary_screen.dart';
+import 'package:steady/features/settings/target_range_screen.dart';
 import 'package:steady/features/settings/settings_screen.dart';
 
 import '../integration_test/flows/e2e_dependencies.dart';
@@ -335,7 +335,7 @@ void main() {
     final now = DateTime(2026, 11, 30, 18, 40);
     final deps = AppDependencies.demo(
       clock: () => now,
-      startRoutes: [Routes.insights, Routes.insightsWeek],
+      startRoutes: [Routes.settings, Routes.targetRange],
     );
     final meals = await deps.logs.range(
       now.subtract(const Duration(days: 14)),
@@ -344,7 +344,7 @@ void main() {
     expect(meals.whereType<MealEntry>().length, greaterThan(30));
     await tester.pumpSteadyApp(dependencies: deps);
     await tester.pumpAndSettle();
-    expect(find.byType(WeeklySummaryScreen), findsOneWidget);
+    expect(find.byType(TargetRangeScreen), findsOneWidget);
     await tester.unmountApp();
   });
 

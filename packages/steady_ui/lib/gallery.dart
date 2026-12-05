@@ -131,6 +131,64 @@ final List<CatalogEntry> steadyCatalog = [
     largeHeight: 300,
   ),
   CatalogEntry(
+    'metric_strip_notes',
+    (_) => const MetricStrip(
+      tiles: [
+        MetricTile(value: '128', label: 'Average', note: 'was 136'),
+        MetricTile(value: '6.4', suffix: '%', label: 'GMI', note: 'was 6.6'),
+        MetricTile(value: '24', suffix: '%', label: 'Variability'),
+        MetricTile(value: '98', suffix: '%', label: 'Sensor', note: 'was 97'),
+      ],
+    ),
+    height: 110,
+    largeHeight: 320,
+  ),
+  CatalogEntry(
+    'change_line',
+    (_) => const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ChangeLine(
+          'Up 4 points from last week (70%)',
+          direction: ChangeDirection.up,
+        ),
+        SizedBox(height: 8),
+        ChangeLine(
+          'Down 3 points from the week before (77%)',
+          direction: ChangeDirection.down,
+        ),
+        SizedBox(height: 8),
+        ChangeLine('Same as last month (74%)', direction: ChangeDirection.same),
+      ],
+    ),
+    height: 100,
+    largeHeight: 200,
+  ),
+  CatalogEntry(
+    'week_bars',
+    (_) => WeekBars(
+      onTap: (_) {},
+      bars: [
+        for (final (i, v) in const [
+          null, null, 71, 68, 73, 75, 72, 78, 80, 77, 84, 70, 74, //
+        ].indexed)
+          WeekBarData(
+            value: v == null ? '–' : '$v',
+            fraction: v == null ? null : v / 100,
+            label: i % 3 == 0 || i == 12
+                ? const [
+                    '7 Sep', '', '', '28 Sep', '', '', '19 Oct', //
+                    '', '', '9 Nov', '', '', '30 Nov',
+                  ][i]
+                : '',
+            semanticLabel: 'Week $i',
+            current: i == 12,
+          ),
+      ],
+    ),
+    height: 160,
+  ),
+  CatalogEntry(
     'moment_rows',
     (_) => const Column(
       children: [
@@ -209,6 +267,19 @@ final List<CatalogEntry> steadyCatalog = [
       onNext: _noop,
     ),
     height: 90,
+  ),
+  CatalogEntry(
+    'period_pager',
+    (_) => const DayPager(
+      dateLine: '30 Nov to today',
+      dayName: 'This week',
+      previousLabel: 'Previous week',
+      nextLabel: 'Next week',
+      onPrevious: _noop,
+      onNext: null,
+      compact: true,
+    ),
+    height: 70,
   ),
   CatalogEntry(
     'tab_bar',

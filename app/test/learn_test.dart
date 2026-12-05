@@ -127,14 +127,11 @@ void main() {
     await tester.unmountApp();
   });
 
-  testWidgets('Insights and the weekly summary offer reads too', (
-    tester,
-  ) async {
+  testWidgets('Insights offers a read about the summary', (tester) async {
     final snacks = [
-      ..._snacks(),
       Snack(
         id: 'week',
-        title: 'Reading a week',
+        title: 'Reading a summary',
         body: 'Body.',
         topics: const ['basics'],
         triggers: const [ReadTrigger.weeklySummary],
@@ -145,11 +142,9 @@ void main() {
       dependencies: _deps(content: InMemoryContentRepository(snacks)),
     );
     await tester.tapKey('tab.insights');
-    expect(find.byKey(const Key('read.insights')), findsOneWidget);
-    await tester.tapKey('insights.weekly');
-    final weekly = tester.widget<ReadRow>(find.byKey(const Key('read.weekly')));
-    expect(weekly.title, 'Reading a week');
-    expect(weekly.reason, 'About your week');
+    final read = tester.widget<ReadRow>(find.byKey(const Key('read.insights')));
+    expect(read.title, 'Reading a summary');
+    expect(read.reason, 'About your summary');
     await tester.unmountApp();
   });
 

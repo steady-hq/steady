@@ -75,25 +75,10 @@ abstract final class Templates {
       'average rise was {activeRise}. After the {restCount} without, it was '
       '{restRise}.';
 
-  // Weekly summary rows.
-  static const rowTimeInRange = 'Time in range ({low} to {high})';
-  static const rowAbove = 'Above range';
-  static const rowBelow = 'Below range';
-  static const rowAverage = 'Average glucose';
-  static const rowGmi = 'GMI';
-  static const gmiNote = 'An estimate from sensor data, not a lab test.';
-  static const rowVariability = 'Variability (CV)';
-  static const rowCoverage = 'Time with sensor data';
-  static const rowLows = 'Times below {low} for {minutes} min or longer';
-  static const rowMeals = 'Meals logged';
-  static const mealsBreakdown =
-      '{steady} steady, {bumps} small bump, {spikes} spike';
-  static const rowScore = 'Average day score';
-  static const previousWeek = '{value} the week before';
+  // Notes shared by Insights and the report.
   static const earlyEstimate =
       'Early estimate: based on less than {days} days with sensor data for '
       '{coverage} of the time.';
-  static const noValue = 'No data';
 
   // Insights screen.
   static const insightsPeriod = 'Period';
@@ -110,7 +95,7 @@ abstract final class Templates {
   static const tileHint = 'What is this?';
   static const sectionTypicalDay = 'Your typical day';
   static const typicalDaySemantics =
-      'Typical day over the last {days} days: median glucose with the '
+      'Typical day, {dates}: median glucose with the '
       'middle 50 and 90 percent of readings, against the range {low} to '
       '{high}.';
   static const typicalDayNone =
@@ -130,12 +115,48 @@ abstract final class Templates {
   static const patternsNone =
       'No patterns yet. They appear when there are enough days or meals to '
       'compare.';
-  static const insightsBasis =
-      'Based on sensor data from the last {days} days.';
-  static const insightsNoData = 'No sensor readings in the last {days} days.';
-  static const weeklyLink = 'Weekly summary';
-  static const weeklyLinkBody =
-      'One page with the numbers of a week, to share as a PDF.';
+  static const insightsBasis = 'Based on sensor data from {dates}.';
+  static const insightsNoData = 'No sensor readings from {dates}.';
+
+  // Insights pages: which period, and how it compares with the one before.
+  static const insightsThisWeek = 'This week';
+  static const insightsLastWeek = 'Last week';
+  static const insightsWeekOf = 'Week of {date}';
+  static const insightsLast90 = 'Last 90 days';
+  static const insightsNinetyTo = '90 days to {date}';
+  static const insightsDates = '{start} to {end}';
+  static const insightsDatesSoFar = '{start} to today';
+  static const insightsEarlier = 'Previous {period}';
+  static const insightsLater = 'Next {period}';
+  static const compareUp = 'Up {points} from {previous} ({value})';
+  static const compareDown = 'Down {points} from {previous} ({value})';
+  static const compareSame = 'Same as {previous} ({value})';
+  static const prevLastWeek = 'last week';
+  static const prevWeekBefore = 'the week before';
+  static const prevLastMonth = 'last month';
+  static const prevMonthBefore = 'the month before';
+  static const prevNinetyBefore = 'the 90 days before';
+  static const tilePrevious = 'was {value}';
+  static const sectionWeeks = 'Week by week';
+  static const weeksHint = 'Tap a week to open it.';
+  static const weekBarSemantics = 'Week of {date}: {value}';
+  static const noValue = 'no readings';
+  static const insightsEmpty = 'No readings';
+
+  // Sharing the report from Insights.
+  static const shareAction = 'Share';
+  static const shareCancel = 'Cancel';
+  static const sharePeriod = 'Period';
+  static const shareFortnight = 'Last 14 days';
+  static const shareFortnightNote = 'The period most glucose reports use';
+  static const shareOnScreenNote = 'What Insights shows now, {dates}';
+  static const shareContents =
+      'Time in ranges, numbers compared with the period before, the '
+      'typical day and each day.';
+  static const shareName = 'Name on the report';
+  static const shareNameNote = 'Set in Settings and kept on this phone.';
+  static const shareNameNone = 'None';
+  static const sharePdf = 'Share PDF';
 
   // "What is this?" sheets for the Insights numbers.
   static const infoDone = 'Done';
@@ -166,42 +187,17 @@ abstract final class Templates {
       'The share of the period with sensor data. A gap of more than {cap} '
       'between readings counts as no data.';
 
-  // Weekly summary page and PDF.
-  static const weeklyTitle = 'Weekly summary';
-  static const weeklyThisWeek = 'This week';
-  static const weeklyLastWeek = 'Last week';
-  static const weeklyWeekOf = 'Week of {date}';
-  static const weeklyDates = '{start} to {end}';
-  static const weeklySoFar = 'So far, up to {time} today.';
-  static const weeklyUnits = 'Glucose in {unit}.';
-  static const weeklyNumbers = 'The week in numbers';
-  static const weeklyPatterns = 'Patterns';
-  static const weeklyMethodology = 'How the numbers are worked out';
-  static const weeklyPrevious = 'Previous week';
-  static const weeklyNext = 'Next week';
-  static const weeklyShare = 'Share PDF';
-  static const weeklyShareFailed = 'The PDF could not be shared.';
-  static const weeklyPdfTitle = 'Steady weekly summary';
-  static const weeklyCreated = 'Created on {date}.';
-
-  // Glucose report (the shareable PDF and the screen that makes it).
+  // Glucose report: the shareable PDF and its name setting.
   static const reportLink = 'Share report';
-  static const reportLinkBody =
-      'A PDF with time in ranges, the daily pattern and every day, to share '
-      'or print.';
   static const reportTitle = 'Glucose report';
   static const reportFileTitle = 'Steady glucose report';
-  static const reportPeriodLabel = 'Report period';
-  static const reportNameLabel = 'Name on the report';
+  static const reportsHeader = 'Reports';
+  static const reportNameSetting = 'Name';
   static const reportNameHint = 'Optional';
-  static const reportNameNote = 'Printed at the top of the report. Not stored.';
-  static const reportShare = 'Share PDF';
+  static const reportNameNote =
+      'Printed at the top of each report you share. Kept only on this phone.';
   static const reportShareFailed = 'The PDF could not be shared.';
   static const reportNoData = 'No sensor data in this period yet.';
-  static const reportIncludes =
-      'Time in ranges, statistics next to the period before, the daily '
-      'pattern, a chart of each of the last {views} days, highs and lows, '
-      'and a table of every day.';
   static const reportPeriod = '{days} days: {dates}';
   static const reportDates = '{start} to {end}';
   static const reportCreated = 'Created {date}';
@@ -366,17 +362,14 @@ abstract final class Templates {
   /// Every template above, for the wording scan.
   static const all = <String>[
     reportLink,
-    reportLinkBody,
     reportTitle,
     reportFileTitle,
-    reportPeriodLabel,
-    reportNameLabel,
+    reportsHeader,
+    reportNameSetting,
     reportNameHint,
     reportNameNote,
-    reportShare,
     reportShareFailed,
     reportNoData,
-    reportIncludes,
     reportPeriod,
     reportDates,
     reportCreated,
@@ -486,21 +479,7 @@ abstract final class Templates {
     sameMealBody,
     activityTitle,
     activityBody,
-    rowTimeInRange,
-    rowAbove,
-    rowBelow,
-    rowAverage,
-    rowGmi,
-    gmiNote,
-    rowVariability,
-    rowCoverage,
-    rowLows,
-    rowMeals,
-    mealsBreakdown,
-    rowScore,
-    previousWeek,
     earlyEstimate,
-    noValue,
     footer,
     methodBandsTitle,
     methodBands,
@@ -538,8 +517,40 @@ abstract final class Templates {
     patternsNone,
     insightsBasis,
     insightsNoData,
-    weeklyLink,
-    weeklyLinkBody,
+    insightsThisWeek,
+    insightsLastWeek,
+    insightsWeekOf,
+    insightsLast90,
+    insightsNinetyTo,
+    insightsDates,
+    insightsDatesSoFar,
+    insightsEarlier,
+    insightsLater,
+    compareUp,
+    compareDown,
+    compareSame,
+    prevLastWeek,
+    prevWeekBefore,
+    prevLastMonth,
+    prevMonthBefore,
+    prevNinetyBefore,
+    tilePrevious,
+    sectionWeeks,
+    weeksHint,
+    weekBarSemantics,
+    noValue,
+    insightsEmpty,
+    shareAction,
+    shareCancel,
+    sharePeriod,
+    shareFortnight,
+    shareFortnightNote,
+    shareOnScreenNote,
+    shareContents,
+    shareName,
+    shareNameNote,
+    shareNameNone,
+    sharePdf,
     infoDone,
     infoTirTitle,
     infoTir,
@@ -551,22 +562,6 @@ abstract final class Templates {
     infoVariability,
     infoWearTitle,
     infoWear,
-    weeklyTitle,
-    weeklyThisWeek,
-    weeklyLastWeek,
-    weeklyWeekOf,
-    weeklyDates,
-    weeklySoFar,
-    weeklyUnits,
-    weeklyNumbers,
-    weeklyPatterns,
-    weeklyMethodology,
-    weeklyPrevious,
-    weeklyNext,
-    weeklyShare,
-    weeklyShareFailed,
-    weeklyPdfTitle,
-    weeklyCreated,
   ];
 }
 

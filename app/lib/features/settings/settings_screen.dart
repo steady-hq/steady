@@ -65,6 +65,8 @@ class SettingsScreen extends StatelessWidget {
             SizedBox(height: t.space.xxl),
             const _DataSourcesSection(),
             SizedBox(height: t.space.xxl),
+            const _ReportNameSection(),
+            SizedBox(height: t.space.xxl),
             GroupedSection(
               header: l.settingsLearnHeader,
               footer: settings.settings.onlineReads
@@ -353,6 +355,68 @@ class _ImportRow extends StatelessWidget {
                 onChanged: view.loaded ? onChanged : null,
               ),
             ),
+    );
+  }
+}
+
+/// The name printed at the top of shared reports. Saved when editing
+/// ends, not on every key, so the rest of the app is not refreshed while
+/// typing.
+class _ReportNameSection extends StatefulWidget {
+  const _ReportNameSection();
+
+  @override
+  State<_ReportNameSection> createState() => _ReportNameSectionState();
+}
+
+class _ReportNameSectionState extends State<_ReportNameSection> {
+  final _name = TextEditingController();
+  final _focus = FocusNode();
+  late final SettingsCubit _cubit = context.read<SettingsCubit>();
+  bool _filled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _cubit;
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _save();
+    });
+  }
+
+  void _save() => _cubit.setReportName(_name.text);
+
+  @override
+  void dispose() {
+    if (_focus.hasFocus) _save();
+    _focus.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsCubit>().state;
+    if (settings.loaded && !_filled) {
+      _filled = true;
+      _name.text = settings.settings.reportName;
+    }
+    return GroupedSection(
+      key: const Key('settings.reports'),
+      header: Templates.reportsHeader,
+      footer: Templates.reportNameNote,
+      children: [
+        TextFieldRow(
+          key: const Key('settings.reportName'),
+          title: Templates.reportNameSetting,
+          controller: _name,
+          focusNode: _focus,
+          placeholder: Templates.reportNameHint,
+          semanticLabel: Templates.reportNameSetting,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _save(),
+        ),
+      ],
     );
   }
 }

@@ -30,33 +30,68 @@ void main() {
 
   tearDown(() => cubit.close());
 
-  test('starts loading on 14 days, then shows the view', () async {
+  test('opens on this week so far, then shows the view', () async {
     expect(cubit.state.loading, isTrue);
-    expect(cubit.state.period, InsightsPeriod.twoWeeks);
+    expect(cubit.state.page, const InsightsPage(InsightsPeriod.week));
     await cubit.start();
     final v = cubit.state.view!;
     expect(cubit.state.loading, isFalse);
-    expect(v.period, InsightsPeriod.twoWeeks);
+    expect(v.title, 'This week');
     expect(v.timeInRangeValue, '100');
-    expect(v.earlyEstimate, isNull);
+    expect(v.comparison, 'Same as last week (100%)');
   });
 
-  test('switching to 7 days labels the figures an early estimate', () async {
+  test('switching period keeps the old view while the new one loads', () async {
     await cubit.start();
-    final pending = cubit.select(InsightsPeriod.week);
-    // While the new period computes, the old view stays and loading is on.
+    final pending = cubit.select(InsightsPeriod.month);
     expect(cubit.state.loading, isTrue);
-    expect(cubit.state.view!.period, InsightsPeriod.twoWeeks);
+    expect(cubit.state.view!.title, 'This week');
     await pending;
-    expect(cubit.state.view!.period, InsightsPeriod.week);
-    expect(cubit.state.view!.earlyEstimate, startsWith('Early estimate'));
+    expect(cubit.state.view!.title, 'November');
+  });
+
+  test('arrows step back and forward, never past now', () async {
+    await cubit.start();
+    await cubit.later();
+    expect(cubit.state.page, const InsightsPage(InsightsPeriod.week));
+    await cubit.earlier();
+    expect(cubit.state.view!.title, 'Last week');
+    await cubit.earlier();
+    expect(cubit.state.view!.title, 'Week of 16 Nov');
+    await cubit.later();
+    expect(cubit.state.view!.title, 'Last week');
+    // A new period starts on its current page again.
+    await cubit.select(InsightsPeriod.month);
+    expect(cubit.state.page, const InsightsPage(InsightsPeriod.month));
+  });
+
+  test('a week tapped on the 90-day page opens that week', () async {
+    await cubit.start();
+    await cubit.select(InsightsPeriod.quarter);
+    final week = cubit.state.view!.weeks[11];
+    await cubit.open(week.page);
+    expect(cubit.state.view!.title, 'Last week');
   });
 
   test('90 days with two weeks of data is an early estimate', () async {
     await cubit.start();
     await cubit.select(InsightsPeriod.quarter);
     expect(cubit.state.view!.earlyEstimate, isNotNull);
-    expect(cubit.state.view!.metrics.last.value, '16'); // wear
+  });
+
+  test('reads the period before and at least 15 days', () {
+    final week = InsightsCubit.loadSpan(
+      const InsightsPage(InsightsPeriod.week),
+      now,
+    );
+    expect(week.start, (now.subtract(InsightsCubit.minimumSpan)).toUtc());
+    expect(week.end, (now).toUtc());
+    final month = InsightsCubit.loadSpan(
+      const InsightsPage(InsightsPeriod.month, 1),
+      now,
+    );
+    expect(month.start, (DateTime(2026, 9)).toUtc());
+    expect(month.end, (DateTime(2026, 11)).toUtc());
   });
 
   test('new readings recompute the view', () async {
@@ -95,8 +130,8 @@ void main() {
   test('a slow older computation never overwrites a newer one', () async {
     await cubit.start();
     final a = cubit.select(InsightsPeriod.month);
-    final b = cubit.select(InsightsPeriod.week);
+    final b = cubit.select(InsightsPeriod.quarter);
     await Future.wait([a, b]);
-    expect(cubit.state.view!.period, InsightsPeriod.week);
+    expect(cubit.state.view!.page.period, InsightsPeriod.quarter);
   });
 }

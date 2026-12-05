@@ -100,6 +100,14 @@ final class SettingsCubit extends Cubit<SettingsState> {
     await store.write(s.copyWith(onlineReads: on));
   }
 
+  /// Saves the name printed on shared reports, trimmed.
+  Future<void> setReportName(String name) async {
+    final s = await store.read();
+    final trimmed = name.trim();
+    if (trimmed == s.reportName) return;
+    await store.write(s.copyWith(reportName: trimmed));
+  }
+
   Future<void> resetTargetRange() => choosePreset(RangePreset.standard);
 
   @override

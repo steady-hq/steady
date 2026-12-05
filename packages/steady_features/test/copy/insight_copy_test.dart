@@ -186,60 +186,6 @@ void main() {
     });
   });
 
-  group('weekly summary', () {
-    test('rows in mg/dL with the week before', () {
-      final rows = mgdl.weeklyRows(sampleWeek());
-      expect(rows.map((r) => r.label), [
-        'Time in range (70 to 180 mg/dL)',
-        'Above range',
-        'Below range',
-        'Average glucose',
-        'GMI',
-        'Variability (CV)',
-        'Time with sensor data',
-        'Times below 70 mg/dL for 15 min or longer',
-        'Meals logged',
-        'Average day score',
-      ]);
-      expect(rows[0].value, '100%');
-      expect(rows[0].note, '75% the week before');
-      expect(rows[1].value, '0%');
-      expect(rows[1].note, '25% the week before');
-      expect(rows[3].note, '125 mg/dL the week before');
-      expect(rows[4].value, matches(RegExp(r'^\d\.\d%$')));
-      expect(
-        rows[4].note,
-        'An estimate from sensor data, not a lab test. Early estimate: based '
-        'on less than 14 days with sensor data for 70% of the time.',
-      );
-      expect(rows[6].value, '100%');
-      expect(rows[7].value, '0');
-      expect(rows[8].value, '7');
-      expect(rows[8].note, '0 steady, 7 small bump, 0 spike');
-      expect(int.parse(rows[9].value), inInclusiveRange(90, 100));
-    });
-
-    test('rows in mmol/L', () {
-      final rows = mmol.weeklyRows(sampleWeek());
-      expect(rows[0].label, 'Time in range (3.9 to 10.0 mmol/L)');
-      expect(rows[3].value, endsWith(' mmol/L'));
-      expect(rows[3].note, '6.9 mmol/L the week before');
-      expect(rows[7].label, 'Times below 3.9 mmol/L for 15 min or longer');
-    });
-
-    test('an empty week says "No data" and compares nothing', () {
-      final rows = mgdl.weeklyRows(sampleWeek(empty: true));
-      expect(rows[0].value, 'No data');
-      expect(rows[0].note, isNull);
-      expect(rows[3].value, 'No data');
-      expect(rows[4].value, 'No data');
-      expect(rows[6].value, '0%');
-      expect(rows[8].value, '0');
-      expect(rows[8].note, isNull);
-      expect(rows[9].value, 'No data');
-    });
-  });
-
   group('methodology', () {
     test('states every threshold, read from the constants', () {
       final text = mgdl.methodology().map((s) => s.body).join('\n');

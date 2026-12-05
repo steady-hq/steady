@@ -43,6 +43,17 @@ extension PumpSteady on WidgetTester {
     await tap(f);
     await pumpAndSettle();
   }
+
+  /// Lets real async work (font loading, PDF layout) run until [done].
+  Future<void> pumpUntil(bool Function() done) async {
+    for (var i = 0; i < 200 && !done(); i++) {
+      await runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await pump();
+    }
+    await pumpAndSettle();
+  }
 }
 
 /// Phone-sized surface (iPhone 15 logical size) for goldens.

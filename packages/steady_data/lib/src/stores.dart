@@ -205,6 +205,7 @@ final class SqlSettingsStore implements SettingsStore {
     'chartHintSeen': s.chartHintSeen,
     'liveActivity': s.liveActivity,
     'onlineReads': s.onlineReads,
+    'reportName': s.reportName,
   };
 
   static AppSettings decodeSettings(Map<String, Object?> json) {
@@ -224,6 +225,7 @@ final class SqlSettingsStore implements SettingsStore {
       chartHintSeen: json['chartHintSeen'] as bool? ?? d.chartHintSeen,
       liveActivity: json['liveActivity'] as bool? ?? d.liveActivity,
       onlineReads: json['onlineReads'] as bool? ?? d.onlineReads,
+      reportName: json['reportName'] as String? ?? d.reportName,
     );
   }
 }

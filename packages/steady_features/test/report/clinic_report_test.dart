@@ -61,8 +61,14 @@ final walk = ActivityEntry(
   duration: const Duration(minutes: 40),
 );
 
+/// The [n] days with today, ending now.
+TimeRange last(int n) {
+  final today = DateTime(now.year, now.month, now.day);
+  return TimeRange(DateTime(today.year, today.month, today.day - (n - 1)), now);
+}
+
 Future<ClinicReport> compute(
-  ReportLength length, {
+  TimeRange period, {
   AppSettings settings = const AppSettings(),
   DateTime? from,
 }) async {
@@ -71,7 +77,6 @@ Future<ClinicReport> compute(
     from: from,
     logs: [breakfast, walk],
   );
-  final period = length.periodAt(now);
   final data = await inputs.load(
     TimeRange(now.subtract(const Duration(days: 200)), now),
   );
@@ -84,25 +89,15 @@ Future<ClinicReport> compute(
 }
 
 void main() {
-  test('periods end now and count today as a day', () {
-    final p = ReportLength.twoWeeks.periodAt(now);
+  test('the default period is the last 14 days with today', () {
+    final p = lastFourteenDays(now);
     expect(p.start, DateTime(2026, 11, 17).toUtc());
     expect(p.end, now.toUtc());
-    expect(
-      ReportLength.week.periodAt(now).start,
-      DateTime(2026, 11, 24).toUtc(),
-    );
-    expect(ReportLength.values.map((l) => l.label), [
-      '7D',
-      '14D',
-      '30D',
-      '90D',
-    ]);
   });
 
   group('ClinicReport', () {
     test('header, bands and statistics for 7 days', () async {
-      final r = await compute(ReportLength.week);
+      final r = await compute(last(7));
       expect(r.hasData, isTrue);
       expect(r.dayCount, 7);
       expect(r.title, 'Glucose report');
@@ -144,7 +139,7 @@ void main() {
     });
 
     test('time of day, days and the small charts', () async {
-      final r = await compute(ReportLength.week);
+      final r = await compute(last(7));
       expect(r.dayParts.map((p) => p.name), [
         'Night',
         'Morning',
@@ -180,7 +175,7 @@ void main() {
     });
 
     test('highs and lows, oldest first', () async {
-      final r = await compute(ReportLength.week);
+      final r = await compute(last(7));
       expect(r.stretches, hasLength(2));
       final high = r.stretches.last;
       expect(high.kind, StretchKind.veryHigh);
@@ -203,7 +198,7 @@ void main() {
     });
 
     test('30 days keeps the small charts to the last 14', () async {
-      final r = await compute(ReportLength.month, from: DateTime(2026, 9, 1));
+      final r = await compute(last(30), from: DateTime(2026, 9, 1));
       expect(r.days, hasLength(30));
       expect(r.views, hasLength(14));
       expect(r.views.first.date, DateTime(2026, 11, 17));
@@ -215,12 +210,12 @@ void main() {
     });
 
     test('a period across months and with no data before it', () async {
-      final r = await compute(ReportLength.twoWeeks);
+      final r = await compute(last(14));
       expect(r.periodLine, '14 days: 17 to 30 Nov 2026');
       expect(r.statsSub, 'No readings from the 14 days before.');
       expect(r.hasBefore, isFalse);
       expect(r.stats.first.before, '–');
-      final q = await compute(ReportLength.quarter);
+      final q = await compute(last(90));
       expect(q.periodLine, '90 days: 2 Sep to 30 Nov 2026');
       // Days without readings show dashes.
       expect(q.days.first.hasData, isFalse);
@@ -230,7 +225,7 @@ void main() {
 
     test('mmol/L limits do not overlap', () async {
       final r = await compute(
-        ReportLength.week,
+        last(7),
         settings: const AppSettings(unit: GlucoseUnit.mmol),
       );
       expect(r.bands.map((b) => b.limits), [
@@ -250,7 +245,7 @@ void main() {
           series: GlucoseSeries.empty,
           settings: const AppSettings(),
         ),
-        period: ReportLength.week.periodAt(now),
+        period: last(7),
         now: now,
       );
       expect(r.hasData, isFalse);
@@ -261,7 +256,7 @@ void main() {
     });
 
     test('no forbidden wording anywhere in the report', () async {
-      final r = await compute(ReportLength.quarter);
+      final r = await compute(last(90));
       final texts = [
         r.title,
         r.periodLine,
@@ -289,81 +284,102 @@ void main() {
   group('ReportCubit', () {
     late RecordingSharer sharer;
     late List<(ClinicReport, String?)> rendered;
+    late InMemorySettingsStore settings;
     late ReportCubit cubit;
+
+    ReportCubit cubitWith(InsightsInputs inputs) => ReportCubit(
+      inputs: inputs,
+      render: (r, {name}) async {
+        rendered.add((r, name));
+        return [1, 2, 3];
+      },
+      sharer: sharer,
+      sourceName: (id) => id == null ? null : 'Sample data',
+    );
 
     setUp(() {
       sharer = RecordingSharer();
       rendered = [];
-      cubit = ReportCubit(
-        inputs: inputsWith(),
-        render: (r, {name}) async {
-          rendered.add((r, name));
-          return [1, 2, 3];
-        },
-        sharer: sharer,
-        sourceName: (id) => id == null ? null : 'Sample data',
-      );
+      final inputs = inputsWith();
+      settings = inputs.settings as InMemorySettingsStore;
+      cubit = cubitWith(inputs);
     });
 
     tearDown(() => cubit.close());
 
-    test('starts on 14 days and switches period', () async {
-      expect(cubit.state.loading, isTrue);
-      expect(cubit.state.canShare, isFalse);
-      await cubit.start();
-      expect(cubit.state.length, ReportLength.twoWeeks);
-      expect(cubit.state.report!.dayCount, 14);
-      expect(cubit.state.canShare, isTrue);
-      final switching = cubit.select(ReportLength.week);
-      expect(cubit.state.loading, isTrue);
-      await switching;
-      expect(cubit.state.report!.dayCount, 7);
-    });
-
-    test('shares with the typed name, trimmed, and never stores it', () async {
-      await cubit.start();
-      cubit.setName('  Jordan Lee ');
-      await cubit.share();
-      expect(rendered.single.$2, 'Jordan Lee');
+    test('shares the asked period in one go', () async {
+      expect(cubit.state, const ReportState());
+      final sharing = cubit.share(last(14));
+      expect(cubit.state.sharing, isTrue);
+      await sharing;
+      expect(cubit.state, const ReportState());
+      expect(rendered.single.$1.dayCount, 14);
       final (bytes, file, subject) = sharer.shared.single;
       expect(bytes, [1, 2, 3]);
       expect(file, 'steady-report-2026-11-17-14d.pdf');
       expect(subject, 'Steady glucose report, 17 to 30 Nov 2026');
-      cubit.setName('   ');
-      await cubit.share();
+      await cubit.share(last(7));
+      expect(rendered.last.$1.dayCount, 7);
+    });
+
+    test('prints the name from Settings, trimmed, or none', () async {
+      await cubit.share(last(7));
+      expect(rendered.last.$2, isNull);
+      await settings.write(const AppSettings(reportName: '  Jordan Lee '));
+      await cubit.share(last(7));
+      expect(rendered.last.$2, 'Jordan Lee');
+      await settings.write(const AppSettings(reportName: '   '));
+      await cubit.share(last(7));
       expect(rendered.last.$2, isNull);
     });
 
+    test('a second tap while sharing does nothing', () async {
+      final first = cubit.share(last(7));
+      await cubit.share(last(7));
+      await first;
+      expect(sharer.shared, hasLength(1));
+    });
+
     test('a failed share says so and can be retried', () async {
-      await cubit.start();
       sharer.failWith = StateError('no sheet');
-      await cubit.share();
+      await cubit.share(last(14));
       expect(cubit.state.shareError, Templates.reportShareFailed);
       expect(cubit.state.sharing, isFalse);
+      cubit.clearError();
+      expect(cubit.state.shareError, isNull);
       sharer.failWith = null;
-      await cubit.share();
+      await cubit.share(last(14));
       expect(cubit.state.shareError, isNull);
       expect(sharer.shared, hasLength(1));
     });
 
-    test('nothing to share without readings', () async {
-      final empty = ReportCubit(
-        inputs: InsightsInputs(
+    test('a past week page is shared as that whole week', () async {
+      final week = const InsightsPage(InsightsPeriod.week, 1).spanAt(now);
+      await cubit.share(week);
+      expect(rendered.last.$1.dayCount, 7);
+      expect(rendered.last.$1.periodLine, '7 days: 23 to 29 Nov 2026');
+    });
+
+    test('a period running past now is cut at now', () async {
+      final week = const InsightsPage(InsightsPeriod.week).fullSpanAt(now);
+      final r = await cubit.build(week);
+      expect(r.period.end, now.toUtc());
+      expect(r.dayCount, 1);
+    });
+
+    test('nothing is shared without readings', () async {
+      final empty = cubitWith(
+        InsightsInputs(
           readings: InMemoryGlucoseRepository(),
           logs: InMemoryLogRepository(),
           activity: InMemoryActivityRepository(),
           settings: InMemorySettingsStore(const AppSettings()),
           clock: () => now,
         ),
-        render: (r, {name}) async => [1],
-        sharer: sharer,
-        sourceName: (_) => null,
       );
-      await empty.start();
-      expect(empty.state.report!.hasData, isFalse);
-      expect(empty.state.canShare, isFalse);
-      await empty.share();
+      await empty.share(last(14));
       expect(sharer.shared, isEmpty);
+      expect(empty.state.shareError, Templates.reportNoData);
       await empty.close();
     });
   });

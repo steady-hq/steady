@@ -10,6 +10,7 @@ export 'src/components/chrome.dart';
 export 'src/components/controls.dart';
 export 'src/components/icons.dart';
 export 'src/components/lists.dart';
+export 'src/components/periods.dart';
 export 'src/components/pressable.dart';
 export 'src/components/readout.dart';
 export 'src/components/states.dart';

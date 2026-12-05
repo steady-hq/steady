@@ -122,14 +122,6 @@ final breakfasts = [
     ),
 ];
 
-/// The week of Jan 8 to 14, seen from noon on Jan 15.
-WeeklySummary sampleWeek({bool empty = false}) => WeeklySummary.of(
-  series: empty ? GlucoseSeries.empty : twoWeeks,
-  weekStart: t(0, 0, 8),
-  clock: () => t(12),
-  meals: empty ? const [] : breakfasts,
-);
-
 final weekInsight = WeekOverWeekInsight(
   period: TimeRange(t(0, 0, 1), t(0, 0, 15)),
   priority: 80,

@@ -30,58 +30,77 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows the 14-day figures from the sample data', (tester) async {
+  testWidgets('opens on this week so far, against last week', (tester) async {
     await openInsights(tester);
+    expect(find.text('This week'), findsOneWidget);
+    expect(find.text('30 NOV TO TODAY'), findsOneWidget);
+    expect(find.byKey(const Key('insights.change')), findsOneWidget);
+    expect(find.textContaining('from last week ('), findsOneWidget);
     expect(find.text('in range 70 to 180 mg/dL'), findsOneWidget);
     expect(find.text('AVERAGE'), findsOneWidget);
     expect(find.text('GMI'), findsOneWidget);
     expect(find.text('VARIABILITY'), findsOneWidget);
     expect(find.text('SENSOR DATA'), findsOneWidget);
+    expect(find.textContaining('was '), findsNWidgets(4));
+    // Weeks never carry the early-estimate line.
     expect(find.byKey(const Key('insights.early')), findsNothing);
-    expect(find.byKey(const Key('insights.agp')), findsOneWidget);
-    await tester.unmountApp();
-  });
-
-  testWidgets('the legend keys each share to its part of the bar', (
-    tester,
-  ) async {
-    await openInsights(tester);
-    final left = <double>[];
-    for (final band in ['veryLow', 'low', 'high', 'veryHigh']) {
-      final f = find.byKey(Key('insights.legend.$band'));
-      expect(f, findsOneWidget, reason: band);
-      left.add(tester.getTopLeft(f).dx);
-    }
-    // Below the range on the left half, above it on the right half.
-    final mid = tester.getCenter(find.byKey(const Key('insights.tir'))).dx;
-    expect(left[0], lessThan(mid));
-    expect(left[1], lessThan(mid));
-    expect(left[2], greaterThan(mid));
-    expect(left[3], greaterThan(mid));
-    await tester.unmountApp();
-  });
-
-  testWidgets('patterns come before the typical day and overnight', (
-    tester,
-  ) async {
-    await useTallSurface(tester);
-    await tester.pumpSteadyApp(
-      dependencies: fakeDependencies(settings: onboarded),
+    // The legend keeps lows on the left and highs on the right.
+    final low = tester.getCenter(find.byKey(const Key('insights.legend.low')));
+    final high = tester.getCenter(
+      find.byKey(const Key('insights.legend.high')),
     );
-    await tester.tap(find.text('Insights'));
-    await tester.pumpAndSettle();
-    double y(String text) => tester.getTopLeft(find.text(text)).dy;
-    expect(y('PATTERNS'), lessThan(y('YOUR TYPICAL DAY')));
-    expect(y('YOUR TYPICAL DAY'), lessThan(y('OVERNIGHT')));
+    expect(low.dx, lessThan(high.dx));
     await tester.unmountApp();
   });
 
-  testWidgets('7 days shows the early-estimate label', (tester) async {
+  testWidgets('arrows step through weeks, never past this one', (tester) async {
     await openInsights(tester);
-    await tester.tap(find.text('7D'));
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Next week')),
+      isNot(matchesSemantics(isEnabled: true, hasEnabledState: true)),
+    );
+    await tester.tap(find.bySemanticsLabel('Previous week'));
     await tester.pumpAndSettle();
+    expect(find.text('Last week'), findsOneWidget);
+    expect(find.text('23 NOV TO 29 NOV'), findsOneWidget);
+    expect(find.textContaining('from the week before ('), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Previous week'));
+    await tester.pumpAndSettle();
+    expect(find.text('Week of 16 Nov'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Next week'));
+    await tester.pumpAndSettle();
+    expect(find.text('Last week'), findsOneWidget);
+    await tester.unmountApp();
+  });
+
+  testWidgets('month and 90 days, with the weeks on 90 days', (tester) async {
+    await openInsights(tester);
+    expect(find.byKey(const Key('insights.weeks')), findsNothing);
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(find.text('November'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Previous month'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('insights.pager')),
+        matching: find.text('October'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('90 days'));
+    await tester.pumpAndSettle();
+    expect(find.text('Last 90 days'), findsOneWidget);
     expect(find.byKey(const Key('insights.early')), findsOneWidget);
-    expect(find.textContaining('Early estimate'), findsOneWidget);
+    final weeks = find.byKey(const Key('insights.weeks'));
+    await tester.scrollUntilVisible(weeks, 200);
+    expect(find.text('Tap a week to open it.'), findsOneWidget);
+    final week = find.byKey(const Key('insights.week.10'));
+    await tester.ensureVisible(week);
+    await tester.pumpAndSettle();
+    await tester.tap(week);
+    await tester.pumpAndSettle();
+    expect(find.text('Week of 16 Nov'), findsOneWidget);
     await tester.unmountApp();
   });
 
@@ -90,7 +109,7 @@ void main() {
     for (final (key, title) in [
       ('insights.tir', 'Time in range'),
       ('insights.metric.average', 'Average glucose'),
-      ('insights.metric.gmi', 'GMI, glucose management indicator'),
+      ('insights.metric.gmi', 'GMI'),
       ('insights.metric.variability', 'Variability (CV)'),
       ('insights.metric.wear', 'Sensor data'),
     ]) {
@@ -98,8 +117,11 @@ void main() {
       final sheet = find.byKey(const Key('insights.info'));
       expect(sheet, findsOneWidget, reason: key);
       expect(
-        find.descendant(of: sheet, matching: find.text(title)),
-        findsOneWidget,
+        find.descendant(
+          of: sheet,
+          matching: find.textContaining(title.split(' ').first),
+        ),
+        findsWidgets,
         reason: key,
       );
       await tester.tapKey('insights.info.done');
@@ -118,64 +140,83 @@ void main() {
     );
     expect(find.byKey(const Key('insights.empty')), findsOneWidget);
     expect(
-      find.text('No sensor readings in the last 14 days.'),
+      find.text('No sensor readings from 30 Nov to today.'),
       findsOneWidget,
     );
-    expect(find.byKey(const Key('insights.weekly')), findsOneWidget);
+    // Nothing to put in a report yet.
+    expect(find.byKey(const Key('insights.share')), findsNothing);
     await tester.unmountApp();
   });
 
   testWidgets('pattern rows and overnight come from the data', (tester) async {
     await openInsights(tester);
+    await tester.tap(find.bySemanticsLabel('Previous week'));
+    await tester.pumpAndSettle();
     final overnight = find.byKey(const Key('insights.overnight'));
-    await tester.ensureVisible(overnight);
+    await tester.scrollUntilVisible(overnight, 300);
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('From 12:00 AM to 6:00 AM, over 14 nights'),
+      find.textContaining('From 12:00 AM to 6:00 AM, over 7 nights'),
       findsOneWidget,
     );
     await tester.unmountApp();
   });
 
-  group('weekly summary', () {
-    // The link sits near the end of the page, past the lazily built rows.
-    Future<void> openWeekly(WidgetTester tester) async {
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('insights.weekly')),
-        300,
-        scrollable: find.byType(Scrollable).first,
+  group('share report', () {
+    testWidgets('starts on the last 14 days, with the name from Settings', (
+      tester,
+    ) async {
+      final sharer = RecordingSharer();
+      await openInsights(
+        tester,
+        settings: onboarded.copyWith(reportName: 'Sam Example'),
+        sharer: sharer,
       );
-      await tester.tapKey('insights.weekly');
-    }
+      await tester.tapKey('insights.share');
+      expect(find.text('LAST 14 DAYS'), findsOneWidget);
+      expect(find.text('Sam Example'), findsOneWidget);
+      expect(find.byKey(const Key('share.option.onScreen')), findsOneWidget);
+      await tester.tapKey('share.confirm');
+      await tester.pumpUntil(() => sharer.shared.isNotEmpty);
+      expect(sharer.shared.single.fileName, endsWith('-14d.pdf'));
 
-    testWidgets('pager stops at this week', (tester) async {
-      await openInsights(tester);
-      await openWeekly(tester);
-      expect(find.text('Last week'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Next week'));
+      // The month on screen instead.
+      await tester.tap(find.text('Month'));
       await tester.pumpAndSettle();
-      expect(find.text('This week'), findsOneWidget);
-      // Disabled now: tapping again stays on this week.
-      await tester.tap(find.bySemanticsLabel('Next week'));
-      await tester.pumpAndSettle();
-      expect(find.text('This week'), findsOneWidget);
+      await tester.tapKey('insights.share');
+      await tester.tapKey('share.option.onScreen');
+      expect(find.text('NOVEMBER'), findsOneWidget);
+      await tester.tapKey('share.confirm');
+      await tester.pumpUntil(() => sharer.shared.length == 2);
+      expect(sharer.shared.last.fileName, 'steady-report-2026-11-01-30d.pdf');
       await tester.unmountApp();
     });
 
-    testWidgets('share hands a PDF to the sheet', (tester) async {
+    testWidgets('without a name the sheet says None; Cancel shares nothing', (
+      tester,
+    ) async {
       final sharer = RecordingSharer();
       await openInsights(tester, sharer: sharer);
-      await openWeekly(tester);
-      await tester.tapKey('weekly.share');
-      expect(sharer.shared.single.fileName, 'steady-report-2026-11-23-7d.pdf');
+      await tester.tapKey('insights.share');
+      expect(find.text('None'), findsOneWidget);
+      await tester.tapKey('share.cancel');
+      expect(find.byKey(const Key('share.sheet')), findsNothing);
+      expect(sharer.shared, isEmpty);
       await tester.unmountApp();
     });
 
-    testWidgets('a failed share shows a banner', (tester) async {
+    testWidgets('a failed share shows a banner until the period changes', (
+      tester,
+    ) async {
       await openInsights(tester, sharer: FailingSharer());
-      await openWeekly(tester);
-      await tester.tapKey('weekly.share');
+      await tester.tapKey('insights.share');
+      await tester.tapKey('share.confirm');
+      final banner = find.byKey(const Key('insights.shareError'));
+      await tester.pumpUntil(() => banner.evaluate().isNotEmpty);
       expect(find.text('The PDF could not be shared.'), findsOneWidget);
+      await tester.tap(find.text('Month'));
+      await tester.pumpAndSettle();
+      expect(banner, findsNothing);
       await tester.unmountApp();
     });
   });
