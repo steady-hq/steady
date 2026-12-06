@@ -5,7 +5,9 @@ import SwiftUI
 // is in LiveGlanceWidget.swift.
 
 /// How long ago the reading was, counting up on its own: "4:12 ago".
-/// The system redraws timer text without the app or new data.
+/// The system redraws timer text without the app or new data. Timer text
+/// asks for all the width it can get, so whoever places it must bound it,
+/// or it squeezes its neighbours to nothing (the curve went missing).
 struct LiveAge: View {
   let state: LiveGlanceState
   let stale: Bool
@@ -87,8 +89,7 @@ struct LiveLockView: View {
       if state.hasReading {
         Spacer(minLength: 0)
         curve
-          .frame(maxWidth: 132)
-          .frame(height: 52)
+          .frame(width: Self.curveWidth, height: 52)
       }
     }
     .padding(.horizontal, 20)
@@ -96,6 +97,8 @@ struct LiveLockView: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(liveSpoken(state, stale: stale))
   }
+
+  static let curveWidth: CGFloat = 120
 
   /// "Rising, in range" without repeating what the arrow says alone.
   private var detail: String {
@@ -141,6 +144,8 @@ struct LiveExpandedTop: View {
         .foregroundColor(palette.labelTertiary)
       Spacer(minLength: 8)
       LiveAge(state: state, stale: stale)
+        .multilineTextAlignment(.trailing)
+        .frame(maxWidth: 120, alignment: .trailing)
         .font(.system(size: 13))
         .foregroundColor(stale ? palette.labelTertiary : palette.labelSecondary)
     }
