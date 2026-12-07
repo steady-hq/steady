@@ -102,6 +102,58 @@ void main() {
       ]);
     });
 
+    test('live readings ahead of the history join it across a late gap', () {
+      final s = GlucoseSeries([
+        _r(0, 100),
+        _r(15, 110),
+        // History stops at 15; the current value came 22 and 23 min later.
+        _r(37, 130, kind: ReadingKind.live),
+        _r(38, 131, kind: ReadingKind.live),
+      ]);
+      final plot = buildPlotSeries(s, window: _window(0, 60), pixelWidth: 300);
+      expect(plot.segments.map((seg) => seg.map((p) => p.mgdl).toList()), [
+        [100, 110, 130, 131],
+      ]);
+    });
+
+    test('a live reading the history passed by does not bridge a gap', () {
+      final s = GlucoseSeries([
+        _r(0, 100),
+        _r(25, 120, kind: ReadingKind.live), // 25 min, history follows
+        _r(30, 122),
+      ]);
+      final plot = buildPlotSeries(s, window: _window(0, 60), pixelWidth: 300);
+      expect(plot.segments.map((seg) => seg.map((p) => p.mgdl).toList()), [
+        [100],
+        [120, 122],
+      ]);
+    });
+
+    test('live readings ahead of the history still break past catchUpGap', () {
+      final s = GlucoseSeries([
+        _r(0, 100),
+        _r(31, 130, kind: ReadingKind.live), // 31 min: too far
+      ]);
+      final plot = buildPlotSeries(s, window: _window(0, 60), pixelWidth: 300);
+      expect(plot.segments, hasLength(2));
+    });
+
+    test(
+      'a window between the history and the live reading draws the join',
+      () {
+        final s = GlucoseSeries([
+          _r(0, 100),
+          _r(25, 130, kind: ReadingKind.live),
+        ]);
+        final plot = buildPlotSeries(
+          s,
+          window: _window(5, 20),
+          pixelWidth: 300,
+        );
+        expect(plot.segments.single.map((p) => p.mgdl), [100, 130]);
+      },
+    );
+
     test('adds one neighbour outside each edge of the window', () {
       final s = GlucoseSeries([
         for (var m = 0; m <= 120; m += 5) _r(m, 100.0 + m),

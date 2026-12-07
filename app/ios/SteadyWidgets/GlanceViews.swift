@@ -111,7 +111,10 @@ struct TrendArrow: View {
 
 /// A small chart of [points] over the [span] that ends at [end]: the
 /// target range as a quiet band, the curve, and a dot on the newest
-/// reading. Gaps over 20 minutes break the line.
+/// reading. Gaps over 20 minutes break the line, except a gap of up to
+/// 30 minutes into the newest half hour: cloud history (LibreLinkUp)
+/// trails the current value, so the current value joins the curve, as on
+/// Home.
 struct GlanceCurve: View {
   let points: [Glance.Point]
   let end: Date
@@ -128,6 +131,7 @@ struct GlanceCurve: View {
   var showBand = true
 
   private static let maxGap: TimeInterval = 20 * 60
+  private static let catchUpGap: TimeInterval = 30 * 60
 
   var body: some View {
     GeometryReader { geo in
@@ -155,9 +159,10 @@ struct GlanceCurve: View {
         }
         Path { p in
           var previous: Date?
+          let newest = shown.last?.time
           for point in shown {
             let at = CGPoint(x: x(point.time), y: y(point.mgdl))
-            if let prev = previous, point.time.timeIntervalSince(prev) <= Self.maxGap {
+            if let prev = previous, Self.joins(prev, point.time, newest: newest) {
               p.addLine(to: at)
             } else {
               p.move(to: at)
@@ -175,6 +180,14 @@ struct GlanceCurve: View {
       }
     }
     .accessibilityHidden(true)
+  }
+
+  /// Whether the point at [time] continues the line from [previous].
+  static func joins(_ previous: Date, _ time: Date, newest: Date?) -> Bool {
+    let gap = time.timeIntervalSince(previous)
+    if gap <= maxGap { return true }
+    guard let newest, gap <= catchUpGap else { return false }
+    return newest.timeIntervalSince(time) <= catchUpGap
   }
 }
 

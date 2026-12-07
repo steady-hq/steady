@@ -8,7 +8,12 @@ import 'plot_series.dart';
 ///
 /// 1. The readings inside the window are taken, plus the nearest reading on
 ///    each side so the line runs to the edge instead of stopping short.
-/// 2. The line breaks wherever two readings are more than [maxGap] apart.
+/// 2. The line breaks wherever two readings are more than [maxGap] apart,
+///    except where live readings run ahead of the newest history one: they
+///    join the line across up to [catchUpGap]. Cloud sources publish their
+///    history late (LibreLinkUp's newest graph point often trails the
+///    current value by 15 minutes or more), so without this the current
+///    value would float apart from the curve until the history catches up.
 /// 3. Each pixel column keeps at most two history readings: its lowest and
 ///    its highest, in time order. A column with one or two readings is kept
 ///    as it is, so nothing changes until readings are denser than pixels.
@@ -27,6 +32,7 @@ PlotSeries buildPlotSeries(
   required TimeRange window,
   required double pixelWidth,
   Duration maxGap = GlucoseSeries.defaultMaxGap,
+  Duration catchUpGap = GlucoseSeries.defaultCatchUpGap,
   bool keepLive = true,
 }) {
   if (series.isEmpty || window.isEmpty || !(pixelWidth > 0)) {
@@ -34,6 +40,20 @@ PlotSeries buildPlotSeries(
   }
   final readings = series.readings;
   final gapMs = maxGap.inMilliseconds;
+  // Live readings after the newest history one: the history has not
+  // caught up with them yet.
+  var aheadFrom = readings.length;
+  while (aheadFrom > 0 && readings[aheadFrom - 1].kind == ReadingKind.live) {
+    aheadFrom--;
+  }
+  final catchUpMs = catchUpGap.inMilliseconds;
+  // Whether readings[i] continues the run of readings[i - 1].
+  bool joins(int i) {
+    final ms = readings[i].time.difference(readings[i - 1].time).inMilliseconds;
+    if (ms <= gapMs) return true;
+    return i >= aheadFrom && ms <= catchUpMs;
+  }
+
   final startMs = window.start.millisecondsSinceEpoch;
   final spanMs = window.end.millisecondsSinceEpoch - startMs;
 
@@ -46,7 +66,7 @@ PlotSeries buildPlotSeries(
       return PlotSeries(window: window, segments: const []);
     }
     final before = readings[from - 1], after = readings[to];
-    if (after.time.difference(before.time).inMilliseconds > gapMs) {
+    if (!joins(to)) {
       return PlotSeries(window: window, segments: const []);
     }
     return PlotSeries(
@@ -57,16 +77,8 @@ PlotSeries buildPlotSeries(
     );
   }
   // One neighbour on each side, if it continues the same run.
-  if (from > 0 &&
-      readings[from].time.difference(readings[from - 1].time).inMilliseconds <=
-          gapMs) {
-    from--;
-  }
-  if (to < readings.length &&
-      readings[to].time.difference(readings[to - 1].time).inMilliseconds <=
-          gapMs) {
-    to++;
-  }
+  if (from > 0 && joins(from)) from--;
+  if (to < readings.length && joins(to)) to++;
 
   final segments = <List<PlotPoint>>[];
   var current = <PlotPoint>[];
@@ -95,17 +107,15 @@ PlotSeries buildPlotSeries(
     live.clear();
   }
 
-  var prevMs = 0;
   for (var i = from; i < to; i++) {
     final r = readings[i];
     final t = r.time.millisecondsSinceEpoch;
-    if (i > from && t - prevMs > gapMs) {
+    if (i > from && !joins(i)) {
       flush();
       segments.add(current);
       current = <PlotPoint>[];
       column = -1 << 62;
     }
-    prevMs = t;
     final c = ((t - startMs) * pixelWidth / spanMs).floor();
     if (c != column) {
       flush();

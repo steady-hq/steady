@@ -119,6 +119,10 @@ final class GlucoseSeries {
   static const defaultHistoryWins = Duration(seconds: 90);
   static const defaultMaxGap = Duration(minutes: 20);
 
+  /// How far back the newest, live reading still joins the line: cloud
+  /// history lags the current value (see `buildPlotSeries`).
+  static const defaultCatchUpGap = Duration(minutes: 30);
+
   static final empty = GlucoseSeries._(const [], const []);
 
   static int _byTimeThenKind(GlucoseReading a, GlucoseReading b) {
