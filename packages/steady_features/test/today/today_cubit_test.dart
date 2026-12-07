@@ -437,7 +437,17 @@ void main() {
       );
       final parts = s.score!.parts;
       expect(parts, hasLength(3));
-      expect(parts.last.value, '1 of 1');
+      expect(parts.last.label, 'Meals');
+      expect(parts.last.value, '1 of 1 at or under 180');
+      expect(s.score!.detail, endsWith('· Meals 1 of 1 at or under 180'));
+      // On screen each part has a line of its own and never breaks.
+      final lines = s.score!.detailForDisplay.split('\n');
+      expect(lines, hasLength(3));
+      expect(lines, everyElement(isNot(contains(' '))));
+      expect(
+        lines.map((l) => l.replaceAll('\u00A0', ' ')).join(' · '),
+        s.score!.detail,
+      );
       expect(s.score!.value, '100');
     });
   });

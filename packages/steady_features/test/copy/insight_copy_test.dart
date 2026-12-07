@@ -93,15 +93,11 @@ void main() {
       expect(mgdl.scoreParts(scoreWithMeals), const [
         LabeledValue('Time in range', '80%', note: '48 of 60'),
         LabeledValue('Steadiness', '60%', note: '15 of 25'),
-        LabeledValue(
-          'Meals at or under 180 mg/dL after 2 h',
-          '2 of 3',
-          note: '10 of 15',
-        ),
+        LabeledValue('Meals', '2 of 3 at or under 180', note: '10 of 15'),
       ]);
       expect(
-        mmol.scoreParts(scoreWithMeals).last.label,
-        'Meals at or under 10.0 mmol/L after 2 h',
+        mmol.scoreParts(scoreWithMeals).last.value,
+        '2 of 3 at or under 10.0',
       );
     });
 

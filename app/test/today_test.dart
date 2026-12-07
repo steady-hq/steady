@@ -29,7 +29,7 @@ void main() {
     expect(find.text('Rise, nothing logged'), findsOneWidget);
     expect(find.byKey(const Key('today.score')), findsOneWidget);
     expect(find.text('Day score'), findsOneWidget);
-    expect(find.textContaining('Time in range '), findsOneWidget);
+    expect(find.textContaining(RegExp('^Time.in.range')), findsOneWidget);
     final chart = tester.widget<GlucoseChart>(find.byType(GlucoseChart));
     expect(chart.window.duration, const Duration(hours: 12));
     expect(chart.series.isEmpty, isFalse);

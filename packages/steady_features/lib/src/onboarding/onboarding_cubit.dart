@@ -4,7 +4,8 @@ import 'package:steady_core/steady_core.dart';
 
 /// The first-run steps, in order. Connecting a source is the last one; it
 /// completes onboarding through `SourcesCubit.activate`.
-enum OnboardingStep { welcome, tour, disclaimer, units, source }
+/// Welcome (with what the app shows), disclaimer, units, source.
+enum OnboardingStep { welcome, disclaimer, units, source }
 
 @immutable
 final class OnboardingState {
@@ -39,16 +40,10 @@ final class OnboardingCubit extends Cubit<OnboardingState> {
 
   final SettingsStore store;
 
-  /// From the welcome to the tour of what the app shows.
+  /// From the welcome, which also shows what the app does, to the
+  /// disclaimer.
   void start() {
     if (state.step == OnboardingStep.welcome) {
-      emit(OnboardingState(step: OnboardingStep.tour, unit: state.unit));
-    }
-  }
-
-  /// From the tour to the disclaimer.
-  void finishTour() {
-    if (state.step == OnboardingStep.tour) {
       emit(OnboardingState(step: OnboardingStep.disclaimer, unit: state.unit));
     }
   }

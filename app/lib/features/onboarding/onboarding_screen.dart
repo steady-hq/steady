@@ -23,6 +23,8 @@ class OnboardingScreen extends StatelessWidget {
       builder: (context, state) {
         final cubit = context.read<OnboardingCubit>();
         final (title, body, action) = switch (state.step) {
+          // The welcome also says what the app shows, so the first run
+          // has one screen less before the disclaimer.
           OnboardingStep.welcome => (
             l.welcomeTitle,
             <Widget>[
@@ -30,25 +32,12 @@ class OnboardingScreen extends StatelessWidget {
                 l.welcomeTagline,
                 style: t.type.title2.copyWith(color: t.colors.labelPrimary),
               ),
-              SizedBox(height: t.space.m),
-              _Body(l.welcomeBody),
-              SizedBox(height: t.space.xl),
-              const SampleCurve(key: Key('onboarding.curve'), height: 240),
-              SizedBox(height: t.space.xl),
-              Text(
-                l.welcomeFootnote,
-                style: t.type.footnote.copyWith(color: t.colors.labelTertiary),
-              ),
-            ],
-            PrimaryButton(
-              key: const Key('onboarding.start'),
-              label: l.welcomeStart,
-              onPressed: cubit.start,
-            ),
-          ),
-          OnboardingStep.tour => (
-            l.tourTitle,
-            <Widget>[
+              // At large text the rows need the room more than the picture.
+              if (MediaQuery.textScalerOf(context).scale(10) / 10 < 1.3) ...[
+                SizedBox(height: t.space.l),
+                const SampleCurve(key: Key('onboarding.curve'), height: 160),
+              ],
+              SizedBox(height: t.space.l),
               FeatureRow(
                 glyph: SteadyGlyph.today,
                 title: l.tourDayTitle,
@@ -69,11 +58,16 @@ class OnboardingScreen extends StatelessWidget {
                 title: l.tourReadsTitle,
                 body: l.tourReadsBody,
               ),
+              SizedBox(height: t.space.l),
+              Text(
+                l.welcomeFootnote,
+                style: t.type.footnote.copyWith(color: t.colors.labelTertiary),
+              ),
             ],
             PrimaryButton(
-              key: const Key('onboarding.tour.continue'),
-              label: l.commonContinue,
-              onPressed: cubit.finishTour,
+              key: const Key('onboarding.start'),
+              label: l.welcomeStart,
+              onPressed: cubit.start,
             ),
           ),
           OnboardingStep.disclaimer => (
@@ -212,7 +206,8 @@ class OnboardingScreen extends StatelessWidget {
             ),
             Expanded(
               child: ListView(
-                padding: EdgeInsets.only(top: t.space.xl),
+                // Room under the last line, so it never sits on the button.
+                padding: EdgeInsets.only(top: t.space.xl, bottom: t.space.l),
                 children: [
                   Semantics(
                     header: true,
@@ -231,7 +226,7 @@ class OnboardingScreen extends StatelessWidget {
             ),
             if (action != null)
               Padding(
-                padding: EdgeInsets.only(bottom: t.space.l),
+                padding: EdgeInsets.only(top: t.space.s, bottom: t.space.l),
                 child: action,
               ),
           ],

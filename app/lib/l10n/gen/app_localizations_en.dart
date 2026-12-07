@@ -46,18 +46,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomeTagline => 'Your glucose, next to your day.';
 
   @override
-  String get welcomeBody =>
-      'See what your sensor already measures alongside meals, activity and sleep, in plain language.';
-
-  @override
   String get welcomeStart => 'Get started';
 
   @override
   String get welcomeFootnote =>
       'Free and open source. No account. Your data stays on this phone.';
-
-  @override
-  String get tourTitle => 'What you will see';
 
   @override
   String get tourDayTitle => 'Your day at a glance';
@@ -78,7 +71,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourInsightsBody =>
-      'Time in range, your typical day and a report you can share as a PDF.';
+      'Time in range week by week, your typical day, and a report you can share as a PDF.';
 
   @override
   String get tourReadsTitle => 'Short reads when they fit';

@@ -58,19 +58,6 @@ void main() {
     }
 
     for (final (name, b, scale) in [
-      ('tour', Brightness.dark, 1.0),
-      ('tour_light', Brightness.light, 1.0),
-      ('tour_large', Brightness.dark, 1.6),
-    ]) {
-      testWidgets(name, (tester) async {
-        await open(tester, brightness: b, textScale: scale);
-        await tester.tapKey('onboarding.start');
-        await shot(tester, name);
-        await tester.unmountApp();
-      });
-    }
-
-    for (final (name, b, scale) in [
       ('disclaimer_dark', Brightness.dark, 1.0),
       ('disclaimer_light', Brightness.light, 1.0),
       ('disclaimer_large', Brightness.dark, 1.6),
@@ -78,7 +65,6 @@ void main() {
       testWidgets(name, (tester) async {
         await open(tester, brightness: b, textScale: scale);
         await tester.tapKey('onboarding.start');
-        await tester.tapKey('onboarding.tour.continue');
         await shot(tester, name);
         await tester.unmountApp();
       });

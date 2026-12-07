@@ -166,12 +166,6 @@ abstract class AppLocalizations {
   /// **'Your glucose, next to your day.'**
   String get welcomeTagline;
 
-  /// No description provided for @welcomeBody.
-  ///
-  /// In en, this message translates to:
-  /// **'See what your sensor already measures alongside meals, activity and sleep, in plain language.'**
-  String get welcomeBody;
-
   /// No description provided for @welcomeStart.
   ///
   /// In en, this message translates to:
@@ -183,12 +177,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Free and open source. No account. Your data stays on this phone.'**
   String get welcomeFootnote;
-
-  /// No description provided for @tourTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'What you will see'**
-  String get tourTitle;
 
   /// No description provided for @tourDayTitle.
   ///
@@ -223,7 +211,7 @@ abstract class AppLocalizations {
   /// No description provided for @tourInsightsBody.
   ///
   /// In en, this message translates to:
-  /// **'Time in range, your typical day and a report you can share as a PDF.'**
+  /// **'Time in range week by week, your typical day, and a report you can share as a PDF.'**
   String get tourInsightsBody;
 
   /// No description provided for @tourReadsTitle.

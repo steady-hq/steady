@@ -333,7 +333,7 @@ class _ScoreRow extends StatelessWidget {
                     ),
                     SizedBox(height: t.space.xxs),
                     Text(
-                      score.detail,
+                      score.detailForDisplay,
                       style: t.type.footnote.copyWith(color: c.labelTertiary),
                     ),
                   ],

@@ -176,15 +176,13 @@ final class InsightCopy {
         switch (part.kind) {
           ScorePartKind.timeInRange => Templates.scoreTimeInRange,
           ScorePartKind.steadiness => Templates.scoreSteadiness,
-          ScorePartKind.meals => fill(Templates.scoreMeals, {
-            'checkpoint': _checkpoint,
-            'high': _f.glucose(range.high),
-          }),
+          ScorePartKind.meals => Templates.scoreMeals,
         },
         part.kind == ScorePartKind.meals
             ? fill(Templates.scoreMealsValue, {
                 'under': '${score.mealsUnderTarget}',
                 'counted': '${score.mealsCounted}',
+                'high': _f.value(range.high),
               })
             : _f.percent(part.value),
         note: fill(Templates.scorePoints, {
