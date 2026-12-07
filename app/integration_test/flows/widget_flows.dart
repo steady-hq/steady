@@ -42,7 +42,7 @@ Future<void> widgetsFollowHome(WidgetTester tester) async {
   expect(first.last3Hours, isNotEmpty);
   expect(first.last12Hours.length, greaterThan(first.last3Hours.length));
   // The words move on by themselves until the next snapshot.
-  expect(first.moments.last.ageText, startsWith('No reading since'));
+  expect(first.moments.last.ageText, startsWith('Last updated'));
 
   // A live reading arrives: the widgets get it.
   clock.advance(const Duration(minutes: 3));

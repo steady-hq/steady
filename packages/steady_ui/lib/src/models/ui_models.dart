@@ -313,7 +313,7 @@ class SourceStatus {
   final String name;
   final SourceState state;
 
-  /// e.g. "2 min ago" or "No reading for 12 min".
+  /// e.g. "2 min ago" or "Last updated 12 min ago".
   final String detail;
 
   @override

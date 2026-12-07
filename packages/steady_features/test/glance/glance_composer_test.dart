@@ -86,7 +86,7 @@ void main() {
       expect(s.trend, isNull);
       expect(s.bandLabel, isEmpty);
       expect(s.band, GlucoseBand.low);
-      expect(s.moments.first.ageText, 'No reading for 40 min');
+      expect(s.moments.first.ageText, 'Last updated 40 min ago');
     });
 
     test('curves cover 3 and 12 hours, oldest first, within the scale', () {
@@ -156,12 +156,12 @@ void main() {
         firstStale.at,
         reading.add(const Duration(minutes: 15, seconds: 1)).toUtc(),
       );
-      expect(firstStale.ageText, 'No reading for 15 min');
+      expect(firstStale.ageText, 'Last updated 15 min ago');
       expect(
         m.last,
         GlanceMoment(
           reading.add(const Duration(minutes: 60)),
-          'No reading since 14:05',
+          'Last updated at 14:05',
           isStale: true,
         ),
       );
@@ -185,7 +185,7 @@ void main() {
     test('an old reading has one moment', () {
       final now = reading.add(const Duration(hours: 3));
       expect(composer.moments(reading, now), [
-        GlanceMoment(now, 'No reading since 14:05', isStale: true),
+        GlanceMoment(now, 'Last updated at 14:05', isStale: true),
       ]);
     });
   });

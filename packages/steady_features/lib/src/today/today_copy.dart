@@ -54,12 +54,12 @@ abstract final class TodayCopy {
     GlucoseBand.high || GlucoseBand.veryHigh => 'Above range',
   };
 
-  /// "2 min ago", or "No reading for 18 min" once the reading is stale.
+  /// "2 min ago", or "Last updated 18 min ago" once the reading is stale.
   static String readingAge(DateTime readingTime, DateTime now, bool stale) {
     if (!stale) return formatAgo(readingTime, now);
     final age = now.difference(readingTime);
-    if (age.inMinutes < 60) return 'No reading for ${age.inMinutes} min';
-    return 'No reading since ${formatClock(readingTime)}';
+    if (age.inMinutes < 60) return 'Last updated ${age.inMinutes} min ago';
+    return 'Last updated at ${formatClock(readingTime)}';
   }
 
   /// "40m", "1h 20m", "0m".

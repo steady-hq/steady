@@ -246,7 +246,7 @@ void main() {
         GlanceMoment(t, '1 min ago', isStale: false),
         GlanceMoment(
           t.add(const Duration(minutes: 15)),
-          'No reading for 16 min',
+          'Last updated 16 min ago',
           isStale: true,
         ),
       ],

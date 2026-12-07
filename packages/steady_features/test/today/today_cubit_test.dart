@@ -132,7 +132,7 @@ void main() {
       );
       expect(s.isStale, isTrue);
       expect(s.source!.state, SourceState.stale);
-      expect(s.source!.detail, 'No reading for 16 min');
+      expect(s.source!.detail, 'Last updated 16 min ago');
       expect(s.source!.prefix, isNull);
       expect(s.readout!.trend, isNull);
       expect(s.readout!.trendLabel, 'No trend');
@@ -144,7 +144,7 @@ void main() {
       final s = build(
         readings: [_r(_now.subtract(const Duration(hours: 3)), 120)],
       );
-      expect(s.source!.detail, 'No reading since 06:41');
+      expect(s.source!.detail, 'Last updated at 06:41');
     });
 
     test('a source error is shown instead of the age', () {
@@ -482,7 +482,7 @@ void main() {
       await w.cubit.refresh();
       s = w.cubit.state;
       expect(s.isStale, isTrue);
-      expect(s.source!.detail, 'No reading for 17 min');
+      expect(s.source!.detail, 'Last updated 17 min ago');
       await w.cubit.close();
     });
 

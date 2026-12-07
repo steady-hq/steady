@@ -3,7 +3,7 @@ import WidgetKit
 
 /// The Home Screen and Lock Screen widgets. They read the snapshot the app
 /// keeps in the App Group and show one entry per moment, so the age moves
-/// on ("5 min ago", then "No reading for 20 min") without the app running.
+/// on ("5 min ago", then "Last updated 20 min ago") without the app running.
 /// The app reloads them when a new snapshot is written.
 @main
 struct SteadyWidgets: WidgetBundle {

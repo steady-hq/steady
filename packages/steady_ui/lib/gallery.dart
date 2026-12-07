@@ -77,7 +77,7 @@ final List<CatalogEntry> steadyCatalog = [
       status: SourceStatus(
         name: 'Apple Health',
         state: SourceState.stale,
-        detail: 'No reading for 22 min',
+        detail: 'Last updated 22 min ago',
       ),
     ),
     height: 150,

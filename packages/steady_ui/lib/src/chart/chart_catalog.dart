@@ -267,7 +267,7 @@ final List<CatalogEntry> chartCatalog = [
         now: _at(19, 30),
         events: _meals.take(3).toList(),
         labels: sampleChartLabels(
-          'Glucose, last 12 hours. No reading for 40 minutes.',
+          'Glucose, last 12 hours. Last updated 40 minutes ago.',
         ),
       ),
     ),

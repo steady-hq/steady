@@ -31,7 +31,7 @@ final class GlanceMoment {
 
   final DateTime at;
 
-  /// For example "4 min ago" or "No reading since 14:05".
+  /// For example "4 min ago" or "Last updated at 14:05".
   final String ageText;
   final bool isStale;
 

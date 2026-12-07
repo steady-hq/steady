@@ -234,7 +234,7 @@ void main() {
         ),
       ),
     );
-    expect(find.textContaining('No reading for'), findsOneWidget);
+    expect(find.textContaining('Last updated'), findsOneWidget);
     expect(find.text('No trend'), findsOneWidget);
     // The day's high and low stay, so the chart keeps its place.
     expect(find.byKey(const Key('today.sentence')), findsOneWidget);

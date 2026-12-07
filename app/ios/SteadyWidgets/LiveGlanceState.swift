@@ -18,7 +18,7 @@ struct LiveGlanceState: Codable, Hashable {
   /// When the reading turns stale; the system then shows the view as
   /// stale (`context.isStale`) without the app running.
   var staleAt: Date?
-  /// The words once stale, e.g. "No reading since 14:05".
+  /// The words once stale, e.g. "Last updated at 14:05".
   var staleText: String
   /// The last three hours as `[seconds before readingTime, mg/dL]`.
   var curve: [[Int]]
