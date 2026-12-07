@@ -37,10 +37,18 @@ final class WidgetRefresh {
   /// How long to wait for the active source to say whether it is set up.
   final Duration statusWait;
 
-  Future<void> run() async {
+  /// Syncs and publishes. With [inFront] (the app is open on screen) a
+  /// source that delivers live readings is not synced again: the open app
+  /// already follows it, and the wake-up most likely came from Steady's
+  /// own save to the health store.
+  Future<void> run({bool inFront = false}) async {
     final active = (await settings.read()).activeSource;
     final source = catalog.byId(active)?.source;
-    if (source != null && await _ready(source)) {
+    final followed = inFront && (source?.capabilities.live ?? false);
+    if (followed) {
+      log?.add('widgets', 'wake while open: ${source!.id} already followed');
+    }
+    if (source != null && !followed && await _ready(source)) {
       final r = await GlucoseSync(
         source: source,
         repository: readings,

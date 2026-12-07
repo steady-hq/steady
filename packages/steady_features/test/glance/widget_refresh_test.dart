@@ -122,4 +122,46 @@ void main() {
     expect(source.fetchCalls, isEmpty);
     expect(publisher.published, hasLength(1));
   });
+
+  group('while the app is open', () {
+    test('does not sync a live source again, only publishes', () async {
+      source = FakeGlucoseSource(
+        capabilities: const SourceCapabilities(live: true),
+      );
+      source.add([_r(_now.subtract(const Duration(minutes: 2)), 142)]);
+
+      await refresh().run(inFront: true);
+
+      expect(source.fetchCalls, isEmpty);
+      expect(publisher.published.single.valueText, '110');
+      expect(
+        log.lines.single,
+        'widgets: wake while open: fake already followed',
+      );
+    });
+
+    test('still syncs a source without live readings', () async {
+      source.add([_r(_now.subtract(const Duration(minutes: 2)), 142)]);
+
+      await refresh().run(inFront: true);
+
+      expect(source.fetchCalls, isNotEmpty);
+      expect(publisher.published.single.valueText, '142');
+    });
+
+    test(
+      'a live source still syncs when the app is in the background',
+      () async {
+        source = FakeGlucoseSource(
+          capabilities: const SourceCapabilities(live: true),
+        );
+        source.add([_r(_now.subtract(const Duration(minutes: 2)), 142)]);
+
+        await refresh().run();
+
+        expect(source.fetchCalls, isNotEmpty);
+        expect(publisher.published.single.valueText, '142');
+      },
+    );
+  });
 }

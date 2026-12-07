@@ -415,7 +415,8 @@ class AppDependencies {
 
   /// Syncs once and refreshes the widgets, for wake-ups while Steady is
   /// closed.
-  Future<void> refreshWidgets() => widgetRefresh.run();
+  Future<void> refreshWidgets({bool inFront = false}) =>
+      widgetRefresh.run(inFront: inFront);
 
   /// What the analysis screens read, from the stores above.
   late final InsightsInputs insights = InsightsInputs(
@@ -492,7 +493,15 @@ class AppDependencies {
     _sync.start();
     glanceFeed.start();
     liveActivity.start();
-    if (!kIsWeb && Platform.isIOS) answerBackgroundRefresh(refreshWidgets);
+    if (!kIsWeb && Platform.isIOS) {
+      answerBackgroundRefresh(
+        () => refreshWidgets(
+          inFront:
+              WidgetsBinding.instance.lifecycleState ==
+              AppLifecycleState.resumed,
+        ),
+      );
+    }
     _exportChanges ??= readings.changes.listen(
       (_) => unawaited(exportGlucose()),
     );
