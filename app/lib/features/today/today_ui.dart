@@ -51,9 +51,12 @@ ui.ChartPoint uiPoint(core.PlotPoint p) => ui.ChartPoint(
       : ui.SampleKind.history,
 );
 
-ui.ChartSeries uiSeries(core.PlotSeries s) => ui.ChartSeries([
-  for (final seg in s.segments) [for (final p in seg) uiPoint(p)],
-]);
+ui.ChartSeries uiSeries(core.PlotSeries s) => ui.ChartSeries(
+  [
+    for (final seg in s.segments) [for (final p in seg) uiPoint(p)],
+  ],
+  bridges: [for (final (a, b) in s.bridges) (uiPoint(a), uiPoint(b))],
+);
 
 ui.EventKind uiEventKind(TodayEventKind k) => switch (k) {
   TodayEventKind.meal => ui.EventKind.meal,

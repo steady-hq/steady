@@ -102,21 +102,34 @@ void main() {
       ]);
     });
 
-    test('live readings ahead of the history join it across a late gap', () {
-      final s = GlucoseSeries([
-        _r(0, 100),
-        _r(15, 110),
-        // History stops at 15; the current value came 22 and 23 min later.
-        _r(37, 130, kind: ReadingKind.live),
-        _r(38, 131, kind: ReadingKind.live),
-      ]);
-      final plot = buildPlotSeries(s, window: _window(0, 60), pixelWidth: 300);
-      expect(plot.segments.map((seg) => seg.map((p) => p.mgdl).toList()), [
-        [100, 110, 130, 131],
-      ]);
-    });
+    List<(double, double)> bridges(PlotSeries plot) => [
+      for (final (a, b) in plot.bridges) (a.mgdl, b.mgdl),
+    ];
 
-    test('a live reading the history passed by does not bridge a gap', () {
+    test(
+      'live readings ahead of the history get a bridge across a late gap',
+      () {
+        final s = GlucoseSeries([
+          _r(0, 100),
+          _r(15, 110),
+          // History stops at 15; the current value came 22 and 23 min later.
+          _r(37, 130, kind: ReadingKind.live),
+          _r(38, 131, kind: ReadingKind.live),
+        ]);
+        final plot = buildPlotSeries(
+          s,
+          window: _window(0, 60),
+          pixelWidth: 300,
+        );
+        expect(plot.segments.map((seg) => seg.map((p) => p.mgdl).toList()), [
+          [100, 110],
+          [130, 131],
+        ]);
+        expect(bridges(plot), [(110, 130)]);
+      },
+    );
+
+    test('a live reading the history passed by gets no bridge', () {
       final s = GlucoseSeries([
         _r(0, 100),
         _r(25, 120, kind: ReadingKind.live), // 25 min, history follows
@@ -127,19 +140,31 @@ void main() {
         [100],
         [120, 122],
       ]);
+      expect(plot.bridges, isEmpty);
     });
 
-    test('live readings ahead of the history still break past catchUpGap', () {
+    test('no bridge past catchUpGap', () {
       final s = GlucoseSeries([
         _r(0, 100),
         _r(31, 130, kind: ReadingKind.live), // 31 min: too far
       ]);
       final plot = buildPlotSeries(s, window: _window(0, 60), pixelWidth: 300);
       expect(plot.segments, hasLength(2));
+      expect(plot.bridges, isEmpty);
+    });
+
+    test('a short gap before live readings stays solid', () {
+      final s = GlucoseSeries([
+        _r(0, 100),
+        _r(15, 130, kind: ReadingKind.live),
+      ]);
+      final plot = buildPlotSeries(s, window: _window(0, 60), pixelWidth: 300);
+      expect(plot.segments.single.map((p) => p.mgdl), [100, 130]);
+      expect(plot.bridges, isEmpty);
     });
 
     test(
-      'a window between the history and the live reading draws the join',
+      'a window between the history and the live reading has the bridge',
       () {
         final s = GlucoseSeries([
           _r(0, 100),
@@ -150,9 +175,20 @@ void main() {
           window: _window(5, 20),
           pixelWidth: 300,
         );
-        expect(plot.segments.single.map((p) => p.mgdl), [100, 130]);
+        expect(plot.segments, isEmpty);
+        expect(bridges(plot), [(100, 130)]);
       },
     );
+
+    test('a window ending before the live reading reaches for it', () {
+      final s = GlucoseSeries([
+        _r(0, 100),
+        _r(5, 105),
+        _r(30, 130, kind: ReadingKind.live),
+      ]);
+      final plot = buildPlotSeries(s, window: _window(0, 20), pixelWidth: 300);
+      expect(bridges(plot), [(105, 130)]);
+    });
 
     test('adds one neighbour outside each edge of the window', () {
       final s = GlucoseSeries([

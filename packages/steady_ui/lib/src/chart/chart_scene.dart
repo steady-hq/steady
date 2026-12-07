@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -81,6 +82,7 @@ class ChartScene {
     required this.geometry,
     required this.band,
     required this.line,
+    required this.bridges,
     required this.area,
     required this.extents,
     required this.bandEdges,
@@ -157,6 +159,23 @@ class ChartScene {
         ..close();
     }
 
+    // Bridges: straight dashes, 4 on, 3 off, from one segment's end to
+    // the next one's start.
+    final bridges = Path();
+    for (final (a, b) in series.bridges) {
+      final x0 = geo.xOf(a.time), y0 = geo.yOf(a.mgdl);
+      final x1 = geo.xOf(b.time), y1 = geo.yOf(b.mgdl);
+      final dx = x1 - x0, dy = y1 - y0;
+      final length = sqrt(dx * dx + dy * dy);
+      if (length < 1) continue;
+      for (var d = 0.0; d < length; d += 7) {
+        final e = (d + 4).clamp(0.0, length);
+        bridges
+          ..moveTo(x0 + dx * d / length, y0 + dy * d / length)
+          ..lineTo(x0 + dx * e / length, y0 + dy * e / length);
+      }
+    }
+
     // Dotted band edges: 2 on, 4 off.
     final bandEdges = Path();
     for (final v in [band.low, band.high]) {
@@ -180,6 +199,7 @@ class ChartScene {
       geometry: geo,
       band: band,
       line: line,
+      bridges: bridges,
       area: area,
       extents: extents,
       bandEdges: bandEdges,
@@ -194,6 +214,9 @@ class ChartScene {
 
   /// The glucose line of every segment.
   final Path line;
+
+  /// Dashed straight lines across gaps the history has not caught up with.
+  final Path bridges;
 
   /// The line closed down to the bottom of the plot, for spike shading.
   final Path area;

@@ -111,10 +111,9 @@ struct TrendArrow: View {
 
 /// A small chart of [points] over the [span] that ends at [end]: the
 /// target range as a quiet band, the curve, and a dot on the newest
-/// reading. Gaps over 20 minutes break the line, except a gap of up to
-/// 30 minutes into the newest half hour: cloud history (LibreLinkUp)
-/// trails the current value, so the current value joins the curve, as on
-/// Home.
+/// reading. Gaps over 20 minutes break the line; a gap of up to 30
+/// minutes into the newest half hour is bridged with a dashed line, as on
+/// Home, because cloud history (LibreLinkUp) trails the current value.
 struct GlanceCurve: View {
   let points: [Glance.Point]
   let end: Date
@@ -157,12 +156,12 @@ struct GlanceCurve: View {
           }
           .stroke(bandEdge, style: StrokeStyle(lineWidth: 0.5, dash: [2, 3]))
         }
+        let newest = shown.last?.time
         Path { p in
           var previous: Date?
-          let newest = shown.last?.time
           for point in shown {
             let at = CGPoint(x: x(point.time), y: y(point.mgdl))
-            if let prev = previous, Self.joins(prev, point.time, newest: newest) {
+            if let prev = previous, point.time.timeIntervalSince(prev) <= Self.maxGap {
               p.addLine(to: at)
             } else {
               p.move(to: at)
@@ -171,6 +170,14 @@ struct GlanceCurve: View {
           }
         }
         .stroke(line, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+        Path { p in
+          for (a, b) in zip(shown, shown.dropFirst())
+          where Self.bridges(a.time, b.time, newest: newest) {
+            p.move(to: CGPoint(x: x(a.time), y: y(a.mgdl)))
+            p.addLine(to: CGPoint(x: x(b.time), y: y(b.mgdl)))
+          }
+        }
+        .stroke(line, style: StrokeStyle(lineWidth: lineWidth, dash: [lineWidth * 2, lineWidth * 2]))
         if let last = shown.last {
           Circle()
             .fill(dot)
@@ -182,11 +189,11 @@ struct GlanceCurve: View {
     .accessibilityHidden(true)
   }
 
-  /// Whether the point at [time] continues the line from [previous].
-  static func joins(_ previous: Date, _ time: Date, newest: Date?) -> Bool {
+  /// Whether a dashed bridge leads from [previous] to [time]: a gap too
+  /// long for the line but short enough, into the newest half hour.
+  static func bridges(_ previous: Date, _ time: Date, newest: Date?) -> Bool {
     let gap = time.timeIntervalSince(previous)
-    if gap <= maxGap { return true }
-    guard let newest, gap <= catchUpGap else { return false }
+    guard let newest, gap > maxGap, gap <= catchUpGap else { return false }
     return newest.timeIntervalSince(time) <= catchUpGap
   }
 }

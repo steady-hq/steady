@@ -711,6 +711,13 @@ class _StaticPainter extends CustomPainter {
           ..strokeJoin = StrokeJoin.round
           ..color = color,
       );
+      canvas.drawPath(
+        scene.bridges,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = lineWidth
+          ..color = color,
+      );
       canvas.restore();
     }
     canvas.restore();

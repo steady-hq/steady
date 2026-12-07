@@ -44,10 +44,16 @@ final class PlotPoint {
 }
 
 /// What a chart draws for one window at one width: runs of points with a
-/// break wherever data is missing. Built by [buildPlotSeries].
+/// break wherever data is missing, and the bridges a chart draws dashed
+/// across a break the history has not caught up with yet. Built by
+/// [buildPlotSeries].
 @immutable
 final class PlotSeries {
-  const PlotSeries({required this.window, required this.segments});
+  const PlotSeries({
+    required this.window,
+    required this.segments,
+    this.bridges = const [],
+  });
 
   static final empty = PlotSeries(
     window: TimeRange(DateTime.utc(1970), DateTime.utc(1970)),
@@ -60,6 +66,11 @@ final class PlotSeries {
 
   /// Oldest first; times strictly increase within and across segments.
   final List<List<PlotPoint>> segments;
+
+  /// Pairs of points, each the last of one segment and the first of the
+  /// next, to be joined by a dashed line: live readings that run ahead of
+  /// a history that arrives late. Oldest first.
+  final List<(PlotPoint, PlotPoint)> bridges;
 
   bool get isEmpty => segments.isEmpty;
   int get pointCount => segments.fold(0, (n, s) => n + s.length);
@@ -78,5 +89,6 @@ final class PlotSeries {
 
   @override
   String toString() =>
-      'PlotSeries(${segments.length} segments, $pointCount points)';
+      'PlotSeries(${segments.length} segments, $pointCount points, '
+      '${bridges.length} bridges)';
 }

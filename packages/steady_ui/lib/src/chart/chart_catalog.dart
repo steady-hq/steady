@@ -64,6 +64,18 @@ ChartSeries _series(
   return ChartSeries(segments);
 }
 
+/// History up to 09:00 and live readings from 09:22: the history has not
+/// caught up yet, so a dashed bridge joins the two.
+ChartSeries _catchUp() {
+  final history = _series(6 * 60 + 25, 9 * 60).segments.single;
+  final live = _series(
+    9 * 60 + 22,
+    9 * 60 + 25,
+    liveFrom: 9 * 60 + 22,
+  ).segments.single;
+  return ChartSeries([history, live], bridges: [(history.last, live.first)]);
+}
+
 String _two(int n) => n.toString().padLeft(2, '0');
 
 /// Labels for sample data in mg/dL with a 24-hour clock.
@@ -124,6 +136,21 @@ final List<CatalogEntry> chartCatalog = [
             peak: 187,
           ),
         ],
+        labels: sampleChartLabels(
+          'Glucose, last 3 hours. Now 124, falling. Peak 187 at 08:20.',
+        ),
+      ),
+    ),
+    height: 244,
+  ),
+  CatalogEntry(
+    'glucose_chart_catch_up',
+    (_) => _frame(
+      GlucoseChart(
+        series: _catchUp(),
+        window: TimeWindow(_at(6, 30), _at(9, 30)),
+        now: _at(9, 26),
+        events: _meals,
         labels: sampleChartLabels(
           'Glucose, last 3 hours. Now 124, falling. Peak 187 at 08:20.',
         ),

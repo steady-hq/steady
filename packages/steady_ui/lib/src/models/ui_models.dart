@@ -47,16 +47,20 @@ class ChartPoint {
   int get hashCode => Object.hash(time, mgdl, bucketMin, bucketMax, kind);
 }
 
-/// Gap-split segments of points, already downsampled by logic.
+/// Gap-split segments of points, already downsampled by logic, and the
+/// [bridges] drawn dashed across a gap: the last point of one segment and
+/// the first of the next, where the newest readings run ahead of a history
+/// that arrives late.
 @immutable
 class ChartSeries {
-  const ChartSeries(this.segments);
+  const ChartSeries(this.segments, {this.bridges = const []});
 
   static const empty = ChartSeries([]);
 
   final List<List<ChartPoint>> segments;
+  final List<(ChartPoint, ChartPoint)> bridges;
 
-  bool get isEmpty => segments.every((s) => s.isEmpty);
+  bool get isEmpty => segments.every((s) => s.isEmpty) && bridges.isEmpty;
 
   @override
   bool operator ==(Object other) =>
@@ -64,10 +68,14 @@ class ChartSeries {
       listEquals(
         segments.map((s) => Object.hashAll(s)).toList(),
         other.segments.map((s) => Object.hashAll(s)).toList(),
-      );
+      ) &&
+      listEquals(bridges, other.bridges);
 
   @override
-  int get hashCode => Object.hashAll(segments.map(Object.hashAll));
+  int get hashCode => Object.hash(
+    Object.hashAll(segments.map(Object.hashAll)),
+    Object.hashAll(bridges),
+  );
 }
 
 /// Target range in mg/dL. Labels for it arrive formatted.
