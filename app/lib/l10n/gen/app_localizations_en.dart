@@ -185,7 +185,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnLoadFailedBody =>
-      'Close and reopen Steady. If it keeps happening, use Contact support in Settings.';
+      'Close and reopen Steady. If it keeps happening, use Send feedback in Settings.';
 
   @override
   String get learnEmpty => 'Not found';
@@ -248,7 +248,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Short reads about glucose. Steady also offers one where it fits what your day shows. Once a day it checks its website for new reads. The check sends nothing about you or your data.';
 
   @override
-  String get settingsHelpHeader => 'Help';
+  String get settingsHelpHeader => 'Feedback and help';
 
   @override
   String get settingsDiagnostics => 'Diagnostics';

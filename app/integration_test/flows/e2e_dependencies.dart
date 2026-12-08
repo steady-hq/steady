@@ -39,6 +39,8 @@ AppDependencies e2eDependencies({
   LiveActivityHost? liveActivity,
   FeatureFlags? flags,
   FeatureFlagStore? flagStore,
+  RatingStore? ratingStore,
+  ReviewAsker? reviewAsker,
 }) {
   final fake = clock ?? FakeClock(now ?? e2eNow);
   final demo = DemoGlucoseSource(
@@ -87,6 +89,8 @@ AppDependencies e2eDependencies({
     liveActivityHost: liveActivity ?? const NoLiveActivityHost(),
     flags: flags,
     flagStore: flagStore,
+    ratingStore: ratingStore,
+    reviewAsker: reviewAsker,
   );
 }
 
@@ -149,9 +153,12 @@ final class RecordingSharer implements ReportSharer {
   final shared = <({List<int> bytes, String fileName, String subject})>[];
 
   @override
-  Future<void> share(
+  Future<bool> share(
     List<int> bytes, {
     required String fileName,
     required String subject,
-  }) async => shared.add((bytes: bytes, fileName: fileName, subject: subject));
+  }) async {
+    shared.add((bytes: bytes, fileName: fileName, subject: subject));
+    return true;
+  }
 }

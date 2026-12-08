@@ -8,12 +8,12 @@ final class SystemReportSharer implements ReportSharer {
   const SystemReportSharer();
 
   @override
-  Future<void> share(
+  Future<bool> share(
     List<int> bytes, {
     required String fileName,
     required String subject,
   }) async {
-    await SharePlus.instance.share(
+    final result = await SharePlus.instance.share(
       ShareParams(
         files: [
           XFile.fromData(
@@ -27,5 +27,8 @@ final class SystemReportSharer implements ReportSharer {
         title: subject,
       ),
     );
+    // "Unavailable" is what platforms that cannot tell say; count it as
+    // shared, since the sheet closed without an error.
+    return result.status != ShareResultStatus.dismissed;
   }
 }

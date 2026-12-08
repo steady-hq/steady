@@ -8,7 +8,7 @@ import 'package:steady_ui/steady_ui.dart';
 
 import '../shell/page.dart';
 
-/// Contact support: a message, what goes with it, a
+/// Send feedback: a message, what goes with it, a
 /// look at every file, and the phone's mail app opens with it all filled
 /// in. When there is no mail app, the report is shared instead and the
 /// address can be copied.

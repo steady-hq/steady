@@ -2,6 +2,7 @@
 library;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:steady_core/steady_core.dart';
 import 'package:steady_core/testing.dart';
@@ -191,6 +192,22 @@ void main() {
       await tester.tapKey('flags.librelinkup');
       await shot(tester, 'feature_flags_changed');
       await tester.unmountApp();
+    });
+
+    testWidgets('settings: Rate Steady on iPhone', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await usePhoneSurface(tester);
+      await tester.pumpSteadyApp(
+        dependencies: fakeDependencies(settings: onboarded),
+      );
+      await tester.tapKey('tab.settings');
+      final rate = find.byKey(const Key('settings.rate'));
+      await reveal(tester, rate);
+      await tester.ensureVisible(rate);
+      await tester.pumpAndSettle();
+      await shot(tester, 'settings_rate');
+      await tester.unmountApp();
+      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('settings: live reading on the Lock Screen', (tester) async {

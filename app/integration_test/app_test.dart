@@ -16,6 +16,7 @@ import 'flows/health_source_flow.dart';
 import 'flows/librelinkup_flow.dart';
 import 'flows/log_flows.dart';
 import 'flows/range_flows.dart';
+import 'flows/rating_flow.dart';
 import 'flows/shell_flows.dart';
 import 'flows/support_flow.dart';
 import 'flows/today_flows.dart';
@@ -76,6 +77,7 @@ void main() {
   testWidgets('widgets update in the background', widgetsUpdateInBackground);
   testWidgets('live reading follows Settings', liveReadingFollowsSettings);
   testWidgets('save glucose to Apple Health', saveGlucoseToHealth);
+  testWidgets('ask regulars for a rating', askRegularsForRating);
   test('connect Apple Health', healthSourceFlow);
   testWidgets('send feedback and report an issue', sendFeedbackAndReportIssue);
   testWidgets('switch feature flags', switchFeatureFlags);

@@ -27,7 +27,7 @@ abstract final class Routes {
   /// Test builds only.
   static const diagnostics = '/settings/diagnostics';
 
-  /// Contact support: a message and chosen files, by email.
+  /// Send feedback: a message and chosen files, by email.
   static const support = '/settings/support';
 
   /// Test builds only.

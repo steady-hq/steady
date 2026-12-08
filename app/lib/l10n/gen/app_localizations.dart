@@ -415,7 +415,7 @@ abstract class AppLocalizations {
   /// No description provided for @learnLoadFailedBody.
   ///
   /// In en, this message translates to:
-  /// **'Close and reopen Steady. If it keeps happening, use Contact support in Settings.'**
+  /// **'Close and reopen Steady. If it keeps happening, use Send feedback in Settings.'**
   String get learnLoadFailedBody;
 
   /// No description provided for @learnEmpty.
@@ -535,7 +535,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsHelpHeader.
   ///
   /// In en, this message translates to:
-  /// **'Help'**
+  /// **'Feedback and help'**
   String get settingsHelpHeader;
 
   /// No description provided for @settingsDiagnostics.

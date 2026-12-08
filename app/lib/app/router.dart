@@ -41,6 +41,7 @@ GoRouter buildRouter({
   bool onboarded() => settings.state.onboardingComplete;
 
   return GoRouter(
+    navigatorKey: deps.navigatorKey,
     initialLocation: !onboarded()
         ? Routes.welcome
         : deps.startRoutes.firstOrNull ?? Routes.today,
@@ -272,7 +273,7 @@ StatefulShellBranch _settings(
         GoRoute(
           path: 'diagnostics',
           // Test builds only; people using a store build send the log
-          // through Contact support.
+          // through Send feedback.
           redirect: (_, _) => deps.flags.editable ? null : Routes.settings,
           pageBuilder: (context, state) => CupertinoPage(
             child: BlocProvider(

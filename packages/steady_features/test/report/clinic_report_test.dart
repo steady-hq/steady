@@ -10,13 +10,14 @@ final class RecordingSharer implements ReportSharer {
   Object? failWith;
 
   @override
-  Future<void> share(
+  Future<bool> share(
     List<int> bytes, {
     required String fileName,
     required String subject,
   }) async {
     if (failWith != null) throw failWith!;
     shared.add((bytes, fileName, subject));
+    return true;
   }
 }
 

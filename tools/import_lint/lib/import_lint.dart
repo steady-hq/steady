@@ -33,6 +33,11 @@ final rules = <Rule>[
     _anySteady,
     _anySource,
   ], 'steady_core is pure Dart and depends on nothing else in the repo'),
+  Rule('packages/rating_moments/', [
+    _flutter,
+    _anySteady,
+    _anySource,
+  ], 'rating_moments is standalone pure Dart, so it can be lifted out'),
   Rule('packages/steady_features/', [
     _flutter,
     _data,

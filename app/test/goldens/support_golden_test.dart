@@ -11,7 +11,7 @@ import '../../integration_test/flows/flow_helpers.dart';
 import '../helpers/fakes.dart';
 import '../helpers/pump_app.dart';
 
-/// Contact support: each screen state.
+/// Send feedback: each screen state.
 void main() {
   const onboarded = AppSettings(
     activeSource: SourceId.demo,

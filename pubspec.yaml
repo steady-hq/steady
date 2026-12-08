@@ -11,6 +11,7 @@ workspace:
   - packages/steady_core
   - packages/steady_features
   - packages/steady_data
+  - packages/rating_moments
   - packages/steady_ui
   - packages/steady_ui/example
   - packages/sources/source_demo

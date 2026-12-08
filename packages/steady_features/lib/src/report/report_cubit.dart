@@ -18,7 +18,9 @@ typedef SourceNamer = String? Function(SourceId? id);
 
 /// Hands a file to the platform share sheet.
 abstract interface class ReportSharer {
-  Future<void> share(
+  /// Opens the share sheet; true when the person shared the file, false
+  /// when they closed the sheet without sharing.
+  Future<bool> share(
     List<int> bytes, {
     required String fileName,
     required String subject,
@@ -90,8 +92,9 @@ final class ReportCubit extends Cubit<ReportState> {
 
   /// Makes the PDF for [period] and opens the share sheet. Does nothing
   /// while a share is running; says so when there are no readings.
-  Future<void> share(TimeRange period) async {
-    if (state.sharing) return;
+  /// Returns true when the report was shared.
+  Future<bool> share(TimeRange period) async {
+    if (state.sharing) return false;
     emit(const ReportState(sharing: true));
     try {
       final report = await build(period);
@@ -99,21 +102,23 @@ final class ReportCubit extends Cubit<ReportState> {
         if (!isClosed) {
           emit(const ReportState(shareError: Templates.reportNoData));
         }
-        return;
+        return false;
       }
       final settings = await inputs.settings.read();
       final name = settings.reportName.trim();
       final bytes = await render(report, name: name.isEmpty ? null : name);
-      await sharer.share(
+      final shared = await sharer.share(
         bytes,
         fileName: report.fileName,
         subject: report.subject,
       );
       if (!isClosed) emit(const ReportState());
+      return shared;
     } on Object {
       if (!isClosed) {
         emit(const ReportState(shareError: Templates.reportShareFailed));
       }
+      return false;
     }
   }
 

@@ -15,6 +15,7 @@ import 'package:steady_data/steady_data.dart';
 import 'package:steady_features/steady_features.dart';
 
 import 'report_sharer.dart';
+import 'review_asker.dart';
 import 'site_sheet.dart';
 import 'support_mailer.dart';
 import 'app_version.dart';
@@ -78,7 +79,13 @@ class AppDependencies {
     this.liveActivityHost = const NoLiveActivityHost(),
     FeatureFlags? flags,
     FeatureFlagStore? flagStore,
-  }) : flags = flags ?? FeatureFlags.store(),
+    RatingStore? ratingStore,
+    ReviewAsker? reviewAsker,
+    GlobalKey<NavigatorState>? navigatorKey,
+  }) : navigatorKey = navigatorKey ?? GlobalKey<NavigatorState>(),
+       flags = flags ?? FeatureFlags.store(),
+       ratingStore = ratingStore ?? InMemoryRatingStore(),
+       reviewAsker = reviewAsker ?? FakeReviewAsker(),
        flagStore = flagStore ?? KeyValueFeatureFlagStore(InMemorySecretStore()),
        _loadLicenses = licenses ?? registryLicenses,
        shipped = shipped ?? shippedSoftware(),
@@ -177,6 +184,7 @@ class AppDependencies {
     final libreLinkUp = offerLibreLinkUp(flags, active)
         ? await _libreLinkUpSource(clock, log)
         : null;
+    final navigator = GlobalKey<NavigatorState>();
     final device = await installedDevice(
       fallbackSystem: kIsWeb
           ? ''
@@ -223,6 +231,17 @@ class AppDependencies {
       liveActivityHost: _platformLiveActivity(),
       flags: flags,
       flagStore: flagStore,
+      ratingStore: support == null
+          ? null
+          : KeyValueRatingStore(
+              FileKeyValueStore(File('${support.path}/rating.json')),
+            ),
+      reviewAsker: SystemReviewAsker(
+        openUrl: openInBrowser,
+        testBuild: buildProfile == BuildProfile.test,
+        navigator: navigator,
+      ),
+      navigatorKey: navigator,
     );
   }
 
@@ -258,6 +277,9 @@ class AppDependencies {
       // sensor.
       glance: _platformGlance(),
       liveActivityHost: _platformLiveActivity(),
+      // Demo data never counts toward a rating ask; the Settings row
+      // still opens the App Store.
+      reviewAsker: SystemReviewAsker(openUrl: openInBrowser),
     );
   }
 
@@ -392,6 +414,32 @@ class AppDependencies {
 
   /// Where a test build keeps the switches from Settings > Feature flags.
   final FeatureFlagStore flagStore;
+
+  /// The router's root navigator, for notes shown from outside a screen
+  /// (the test-build rating note).
+  final GlobalKey<NavigatorState> navigatorKey;
+
+  /// What the rating rules remember, on this phone only.
+  final RatingStore ratingStore;
+
+  /// Shows the system rating prompt and opens the App Store review page.
+  final ReviewAsker reviewAsker;
+
+  /// Counts active days and asks regulars for a rating at a good moment
+  /// (see [RatingPrompter]). Versions count without the build
+  /// number, so one release is one version.
+  late final RatingPrompter rating = RatingPrompter(
+    moments: RatingMoments(
+      store: ratingStore,
+      now: clock,
+      version: version.split(' ').first,
+    ),
+    readings: readings,
+    settings: settings,
+    clock: clock,
+    asker: reviewAsker,
+    log: log,
+  );
 
   /// Shows or ends the live view as the person's switch in Settings says.
   late final LiveActivityKeeper liveActivity = LiveActivityKeeper(
@@ -614,6 +662,7 @@ class AppDependencies {
     await glanceFeed.stop();
     await _exportChanges?.cancel();
     await glucoseExporter?.stop();
+    await rating.dispose();
     await onDispose?.call();
   }
 }

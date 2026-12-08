@@ -81,7 +81,7 @@ final class SupportState {
   );
 }
 
-/// Contact support: the person writes a message,
+/// Send feedback: the person writes a message,
 /// chooses what goes with it, can read every file, and the phone's mail
 /// app opens with it all filled in. Nothing leaves the phone otherwise.
 final class SupportCubit extends Cubit<SupportState> {
@@ -196,8 +196,8 @@ final class SupportCubit extends Cubit<SupportState> {
 
 /// Every word of the support screens.
 abstract final class SupportCopy {
-  static const row = 'Contact support';
-  static const title = 'Contact support';
+  static const row = 'Send feedback';
+  static const title = 'Send feedback';
 
   static const messageHeader = 'Your message';
   static const placeholder =

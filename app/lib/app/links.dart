@@ -11,4 +11,9 @@ abstract final class SteadyLinks {
     'https://steady-hq.github.io/steady/support/',
   );
   static final source = Uri.parse('https://github.com/steady-hq/steady');
+
+  /// Steady's App Store page, opened at "Write a Review".
+  static final writeReview = Uri.parse(
+    'https://apps.apple.com/app/id6841308834?action=write-review',
+  );
 }

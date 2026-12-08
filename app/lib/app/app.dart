@@ -42,11 +42,19 @@ class _SteadyAppState extends State<SteadyApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     deps.start();
+    unawaited(deps.rating.opened());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) deps.refresh();
+    switch (state) {
+      case AppLifecycleState.resumed:
+        deps.refresh();
+        unawaited(deps.rating.opened());
+      case AppLifecycleState.paused || AppLifecycleState.hidden:
+        deps.rating.closed();
+      case _:
+    }
   }
 
   @override

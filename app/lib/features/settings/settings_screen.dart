@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:steady_core/steady_core.dart' show GlucoseUnit;
@@ -115,6 +116,15 @@ class SettingsScreen extends StatelessWidget {
                   trailing: const GroupedChevron(),
                   onTap: () => context.push(Routes.support),
                 ),
+                // The App Store review page; Steady is in no other store
+                // yet.
+                if (defaultTargetPlatform == TargetPlatform.iOS)
+                  GroupedRow(
+                    key: const Key('settings.rate'),
+                    title: RatingCopy.rateRow,
+                    trailing: const GroupedChevron(),
+                    onTap: AppScope.of(context).reviewAsker.openReviewPage,
+                  ),
                 GroupedRow(
                   key: const Key('settings.support'),
                   title: l.settingsSupport,
@@ -159,6 +169,8 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              SizedBox(height: t.space.xxl),
+              const _RatingTestSection(),
             ],
           ],
         );
@@ -417,6 +429,47 @@ class _ReportNameSectionState extends State<_ReportNameSection> {
           onSubmitted: (_) => _save(),
         ),
       ],
+    );
+  }
+}
+
+/// Test builds: how close this phone is to a rating ask, and a switch to
+/// count as a regular so the two moments can be tried at once.
+class _RatingTestSection extends StatelessWidget {
+  const _RatingTestSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final moments = AppScope.of(context).rating.moments;
+    return BlocProvider(
+      create: (_) => RatingStatusCubit(moments)..load(),
+      child: BlocBuilder<RatingStatusCubit, RatingStanding?>(
+        builder: (context, standing) => GroupedSection(
+          footer: RatingCopy.testFooter,
+          children: [
+            GroupedRow(
+              key: const Key('settings.ratingStatus'),
+              title: RatingCopy.statusRow,
+              trailing: GroupedValue(
+                standing == null ? '' : RatingCopy.status(standing),
+              ),
+            ),
+            GroupedRow(
+              title: RatingCopy.forceRow,
+              trailing: Semantics(
+                label: RatingCopy.forceRow,
+                child: CupertinoSwitch(
+                  key: const Key('settings.ratingForce'),
+                  value: standing?.forced ?? false,
+                  onChanged: standing == null
+                      ? null
+                      : context.read<RatingStatusCubit>().setForced,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:steady_features/steady_features.dart';
 import 'package:steady_ui/steady_ui.dart';
 
+import '../../app/dependencies.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../shell/page.dart';
 import '../learn/read_suggestion.dart';
@@ -103,12 +104,15 @@ class InsightsTab extends StatelessWidget {
   Future<void> _share(BuildContext context, InsightsView view) async {
     final report = context.read<ReportCubit>();
     final name = context.read<SettingsCubit>().state.settings.reportName;
+    final rating = AppScope.of(context).rating;
     final chosen = await showShareSheet(
       context,
       options: shareOptions(view, report.inputs.clock()),
       reportName: name,
     );
-    if (chosen != null) await report.share(chosen.period);
+    if (chosen == null) return;
+    // A finished share is a good moment to ask a regular for a rating.
+    if (await report.share(chosen.period)) await rating.reportShared();
   }
 
   List<Widget> _empty(BuildContext context, InsightsView view) => [

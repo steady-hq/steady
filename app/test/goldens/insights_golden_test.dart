@@ -159,7 +159,7 @@ void main() {
 
 final class _FailingSharer implements ReportSharer {
   @override
-  Future<void> share(
+  Future<bool> share(
     List<int> bytes, {
     required String fileName,
     required String subject,

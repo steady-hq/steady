@@ -9,7 +9,7 @@ import 'package:steady_features/steady_features.dart';
 import 'e2e_dependencies.dart';
 import 'flow_helpers.dart';
 
-/// Settings > Contact support: write a message, add the diagnostics log,
+/// Settings > Send feedback: write a message, add the diagnostics log,
 /// read every file before it goes, and the mail sheet opens addressed to
 /// support with the zip attached. Then again on a phone without Mail: the
 /// report is shared instead and the address can be copied.
@@ -30,7 +30,7 @@ Future<void> sendFeedbackAndReportIssue(WidgetTester tester) async {
   await tapKey(tester, 'tab.settings');
   await reveal(tester, find.byKey(const Key('settings.contact')));
   await tapKey(tester, 'settings.contact');
-  expect(find.text('Contact support'), findsWidgets);
+  expect(find.text('Send feedback'), findsWidgets);
   expect(find.text('Continue in Mail'), findsOneWidget);
 
   // Nothing to send without a message.

@@ -31,6 +31,8 @@ AppDependencies fakeDependencies({
   LiveActivityHost? liveActivity,
   FeatureFlags? flags,
   FeatureFlagStore? flagStore,
+  RatingStore? ratingStore,
+  ReviewAsker? reviewAsker,
 }) => e2eDependencies(
   settings: settings,
   now: now,
@@ -52,6 +54,8 @@ AppDependencies fakeDependencies({
   liveActivity: liveActivity,
   flags: flags,
   flagStore: flagStore,
+  ratingStore: ratingStore,
+  reviewAsker: reviewAsker,
 );
 
 /// Settings of someone past onboarding with sample data connected.

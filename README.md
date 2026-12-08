@@ -35,6 +35,7 @@ Libre 3 Bluetooth source is an unfinished prototype and is not in the app.
 | `packages/steady_core` | Domain models, algorithms (metrics, insights), ports, test fakes | no |
 | `packages/steady_features` | Feature logic: Cubits, screen state, copy | no |
 | `packages/steady_data` | Persistence (repositories implementing core ports) | no |
+| `packages/rating_moments` | When to ask for a store rating: active days, quiet moments, how often. Standalone, knows nothing of Steady | no |
 | `packages/steady_ui` | Design system: tokens, type, components, charts | yes |
 | `packages/sources/source_*` | Glucose sources: `demo`, `health`, `librelinkup`, `libre3_ble` | health only |
 | `tools/import_lint` | Enforces the dependency boundaries below | no |

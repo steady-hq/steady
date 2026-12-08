@@ -9,6 +9,7 @@ cd "$(dirname "$0")/.."
 mode=${1:-all}; [[ $mode == --* ]] && shift || mode=all
 
 dart_pkgs=(
+  packages/rating_moments
   packages/steady_core
   packages/steady_features
   packages/steady_data

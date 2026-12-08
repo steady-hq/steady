@@ -9,7 +9,7 @@ import '../helpers/pump_app.dart';
 
 final class FailingSharer implements ReportSharer {
   @override
-  Future<void> share(
+  Future<bool> share(
     List<int> bytes, {
     required String fileName,
     required String subject,

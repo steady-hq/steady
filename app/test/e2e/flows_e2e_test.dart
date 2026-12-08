@@ -12,6 +12,7 @@ import '../../integration_test/flows/health_source_flow.dart';
 import '../../integration_test/flows/librelinkup_flow.dart';
 import '../../integration_test/flows/log_flows.dart';
 import '../../integration_test/flows/range_flows.dart';
+import '../../integration_test/flows/rating_flow.dart';
 import '../../integration_test/flows/shell_flows.dart';
 import '../../integration_test/flows/support_flow.dart';
 import '../../integration_test/flows/today_flows.dart';
@@ -67,6 +68,7 @@ void main() {
     onPhone(liveReadingFollowsSettings),
   );
   testWidgets('save glucose to Apple Health', onPhone(saveGlucoseToHealth));
+  testWidgets('ask regulars for a rating', onPhone(askRegularsForRating));
 }
 
 /// Runs [flow] on a small phone screen (360 x 690 points), like the
