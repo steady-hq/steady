@@ -34,12 +34,17 @@ Future<void> browseInsights(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(find.text('Last week'), findsOneWidget);
   expect(find.text('23 NOV TO 29 NOV'), findsOneWidget);
-  expect(find.byKey(const Key('insights.agp')), findsOneWidget);
+  // On a phone-sized screen the daily pattern sits below the fold.
+  final agp = find.byKey(const Key('insights.agp'));
+  await reveal(tester, agp);
+  expect(agp, findsOneWidget);
+  await reveal(tester, find.bySemanticsLabel('Next week'));
   await tester.tap(find.bySemanticsLabel('Next week'));
   await tester.pumpAndSettle();
   expect(find.text('This week'), findsOneWidget);
 
   // 90 days shows the weeks; tapping one opens that week.
+  await reveal(tester, find.text('90 days'));
   await tester.tap(find.text('90 days'));
   await tester.pumpAndSettle();
   expect(find.text('Last 90 days'), findsOneWidget);

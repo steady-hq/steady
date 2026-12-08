@@ -71,13 +71,14 @@ void main() {
   testWidgets('ask regulars for a rating', onPhone(askRegularsForRating));
 }
 
-/// Runs [flow] on a small phone screen (360 x 690 points), like the
-/// emulator in CI, so a flow that only works on the default 800 x 600 test
-/// window, where long pages wrap less, fails here first.
+/// Runs [flow] on a small phone screen (360 x 600 points), like the space
+/// left between the system bars on the emulator in CI, so a flow that only
+/// works on the default 800 x 600 test window, where long pages wrap less,
+/// fails here first.
 Future<void> Function(WidgetTester) onPhone(
   Future<void> Function(WidgetTester) flow,
 ) => (tester) async {
-  tester.view.physicalSize = const Size(360, 690) * 3;
+  tester.view.physicalSize = const Size(360, 600) * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await flow(tester);
