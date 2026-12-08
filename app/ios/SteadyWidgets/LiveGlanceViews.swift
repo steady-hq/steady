@@ -210,3 +210,55 @@ struct LiveCompactTrend: View {
     }
   }
 }
+
+/// The Apple Watch Smart Stack (and CarPlay), the small Live Activity
+/// family: the last three hours fill the tile, the value and trend sit
+/// over the top left and the age at the bottom left. Always dark.
+struct LiveWatchView: View {
+  let state: LiveGlanceState
+  let stale: Bool
+
+  private var palette: SteadyPalette { SteadyPalette(.dark) }
+
+  var body: some View {
+    ZStack(alignment: .topLeading) {
+      if state.hasReading {
+        GlanceCurve(
+          points: state.points,
+          end: state.readingTime ?? Date(),
+          span: 3 * 3600,
+          low: state.chartLow,
+          high: state.chartHigh,
+          targetLow: state.targetLow,
+          targetHigh: state.targetHigh,
+          line: stale ? palette.labelTertiary : palette.labelPrimary.opacity(0.55),
+          dot: stale ? palette.labelTertiary : palette.forBand(state.bandValue),
+          bandFill: palette.rangeBandFill,
+          bandEdge: palette.rangeBandEdge,
+          lineWidth: 2
+        )
+        // Room for the value above the curve's top and the age under it.
+        .padding(.top, 22)
+        .padding(.bottom, 14)
+      }
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(alignment: .lastTextBaseline, spacing: 5) {
+          LiveValue(state: state, stale: stale, palette: palette, size: 26, weight: .regular)
+          if !stale, let trend = state.trendValue {
+            TrendArrow(trend: trend, size: 15, weight: .medium)
+              .foregroundColor(palette.labelPrimary)
+          }
+        }
+        Spacer(minLength: 0)
+        LiveAge(state: state, stale: stale)
+          .font(.system(size: 11))
+          .foregroundColor(palette.labelSecondary)
+          .frame(maxWidth: 140, alignment: .leading)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    .padding(.horizontal, 4)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(liveSpoken(state, stale: stale))
+  }
+}

@@ -60,6 +60,7 @@ struct Render {
         }
         try save(island(LiveIslandCompact(state: live, stale: stale)), .dark, out, "live-island-compact-\(name)-\(when)")
         try save(island(LiveIslandExpanded(state: live, stale: stale)), .dark, out, "live-island-expanded-\(name)-\(when)")
+        try save(watch(LiveWatchView(state: live, stale: stale)), .dark, out, "live-watch-\(name)-\(when)")
       }
       print("✓ \(name): \(glance.valueText) \(glance.unitLabel), \(glance.moments.count) moments")
     }
@@ -95,6 +96,17 @@ struct Render {
       .background(LinearGradient(
         colors: [Color(red: 0.2, green: 0.3, blue: 0.45), Color(red: 0.55, green: 0.42, blue: 0.5)],
         startPoint: .top, endPoint: .bottom))
+  }
+
+  /// The Smart Stack tile on a 49 mm Apple Watch Ultra, about 180×84 pt
+  /// inside the system's own padding.
+  static func watch<V: View>(_ view: V) -> some View {
+    view
+      .frame(width: 180, height: 84)
+      .padding(12)
+      .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color(white: 0.11)))
+      .padding(12)
+      .background(Color.black)
   }
 
   static func island<V: View>(_ view: V) -> some View {
