@@ -31,6 +31,18 @@ struct LiveGlanceWidget: Widget {
       }
       .keylineTint(SteadyPalette(.dark).forBand(stale ? nil : state.bandValue))
     }
+    .watchFamilyIfAvailable()
+  }
+}
+
+extension WidgetConfiguration {
+  /// Draws the Apple Watch Smart Stack (and CarPlay) view itself from iOS
+  /// 18; before that the watch shows the compact island view.
+  func watchFamilyIfAvailable() -> some WidgetConfiguration {
+    if #available(iOSApplicationExtension 18.0, *) {
+      return self.supplementalActivityFamilies([.small])
+    }
+    return self
   }
 }
 
@@ -42,9 +54,36 @@ private struct LiveLockScreen: View {
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
+    if #available(iOSApplicationExtension 18.0, *) {
+      LiveFamilyView(state: state, stale: stale, lock: lock)
+    } else {
+      lock
+    }
+  }
+
+  private var lock: some View {
     let palette = SteadyPalette(scheme)
-    LiveLockView(state: state, stale: stale, palette: palette)
+    return LiveLockView(state: state, stale: stale, palette: palette)
       .activityBackgroundTint(palette.background.opacity(0.72))
       .activitySystemActionForegroundColor(palette.labelPrimary)
+  }
+}
+
+/// The Lock Screen banner, or the watch tile where the system asks for
+/// the small family.
+@available(iOSApplicationExtension 18.0, *)
+private struct LiveFamilyView<Lock: View>: View {
+  let state: LiveGlanceState
+  let stale: Bool
+  let lock: Lock
+  @Environment(\.activityFamily) private var family
+
+  var body: some View {
+    switch family {
+    case .small:
+      LiveWatchView(state: state, stale: stale)
+    default:
+      lock
+    }
   }
 }
