@@ -26,13 +26,14 @@ void main() {
     expect(find.byKey(const Key('onboarding.start')), findsOneWidget);
     expect(find.byKey(const Key('tabs')), findsNothing);
     expect(find.byKey(const Key('onboarding.curve')), findsOneWidget);
+    // The welcome also says what the app shows.
+    await tester.scrollUntilVisible(
+      find.text('Short reads when they fit'),
+      200,
+    );
     await tester.tapKey('onboarding.start');
-    expect(find.text('What you will see'), findsOneWidget);
-    await tester.tapKey('onboarding.tour.continue');
     expect(find.text('Before you start'), findsOneWidget);
     expect(find.textContaining('not a medical device'), findsOneWidget);
-    await tester.tapKey('onboarding.back');
-    expect(find.text('What you will see'), findsOneWidget);
     await tester.tapKey('onboarding.back');
     expect(find.byKey(const Key('onboarding.start')), findsOneWidget);
     expect(find.byKey(const Key('onboarding.back')), findsNothing);
@@ -378,7 +379,6 @@ void main() {
     });
     await tester.pumpAndSettle();
     await tester.tapKey('onboarding.start');
-    await tester.tapKey('onboarding.tour.continue');
     await tester.runAsync(() async {
       await tester.tap(find.byKey(const Key('onboarding.accept')));
       await Future<void>.delayed(const Duration(milliseconds: 100));

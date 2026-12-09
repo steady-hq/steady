@@ -256,6 +256,14 @@ final class TodayScore {
   String get detail =>
       unavailable ?? parts.map((p) => '${p.label} ${p.value}').join(' · ');
 
+  /// [detail] for the screen: one part per line, never broken inside a
+  /// part ("Meals 1 / of 1" would read as two things).
+  String get detailForDisplay =>
+      unavailable ??
+      parts
+          .map((p) => '${p.label} ${p.value}'.replaceAll(' ', '\u00A0'))
+          .join('\n');
+
   /// The same with each part's points: "Time in range 74%, 44 of 60. ...".
   String get spokenDetail =>
       unavailable ??
