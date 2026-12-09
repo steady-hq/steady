@@ -9,6 +9,7 @@ import WidgetKit
   private lazy var wake = BackgroundWake { [weak self] messenger in
     self?.registerChannels(messenger: messenger)
   }
+  private let healthStore = HKHealthStore()
 
   override func application(
     _ application: UIApplication,
@@ -36,6 +37,80 @@ import WidgetKit
     registerStorageChannel(messenger: messenger)
     registerGlanceChannel(messenger: messenger)
     registerAppChannel(messenger: messenger)
+    registerHealthChannel(messenger: messenger)
+  }
+
+  /// `steady/health` channel: `saveGlucose([{time, mgdl, syncId,
+  /// syncVersion}])` saves glucose samples in mg/dL to Apple Health, each
+  /// tagged with HKMetadataKeySyncIdentifier and HKMetadataKeySyncVersion,
+  /// so a reading saved again replaces its earlier sample instead of
+  /// adding a copy (health_channel.dart, glucose_save.dart). The health
+  /// plugin cannot set these keys. Errors: `invalid` for a malformed
+  /// sample, `denied` when saving glucose is not allowed, `unavailable`
+  /// while Health data is locked, `failed` otherwise.
+  private func registerHealthChannel(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "steady/health", binaryMessenger: messenger)
+    let store = healthStore
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "saveGlucose" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let invalid = FlutterError(code: "invalid", message: "Malformed glucose samples", details: nil)
+      guard let items = call.arguments as? [[String: Any]],
+        let type = HKQuantityType.quantityType(forIdentifier: .bloodGlucose)
+      else {
+        result(invalid)
+        return
+      }
+      let unit = HKUnit(from: "mg/dL")
+      var samples: [HKQuantitySample] = []
+      for item in items {
+        guard let time = item["time"] as? NSNumber,
+          let mgdl = item["mgdl"] as? NSNumber,
+          let syncId = item["syncId"] as? String,
+          let version = item["syncVersion"] as? NSNumber,
+          mgdl.doubleValue > 0, !syncId.isEmpty
+        else {
+          result(invalid)
+          return
+        }
+        let date = Date(timeIntervalSince1970: time.doubleValue / 1000)
+        samples.append(
+          HKQuantitySample(
+            type: type,
+            quantity: HKQuantity(unit: unit, doubleValue: mgdl.doubleValue),
+            start: date,
+            end: date,
+            metadata: [
+              HKMetadataKeySyncIdentifier: syncId,
+              HKMetadataKeySyncVersion: NSNumber(value: version.int64Value),
+              HKMetadataKeyWasUserEntered: NSNumber(value: false),
+            ]))
+      }
+      if samples.isEmpty {
+        result(nil)
+        return
+      }
+      store.save(samples) { _, error in
+        DispatchQueue.main.async {
+          guard let error else {
+            result(nil)
+            return
+          }
+          let code: String
+          switch (error as? HKError)?.code {
+          case .errorAuthorizationDenied?, .errorAuthorizationNotDetermined?:
+            code = "denied"
+          case .errorDatabaseInaccessible?, .errorHealthDataUnavailable?:
+            code = "unavailable"
+          default:
+            code = "failed"
+          }
+          result(FlutterError(code: code, message: error.localizedDescription, details: nil))
+        }
+      }
+    }
   }
 
   /// `steady/app` channel: `version()` answers the installed bundle's

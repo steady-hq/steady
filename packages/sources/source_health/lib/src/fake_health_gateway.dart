@@ -1,5 +1,6 @@
 import 'package:steady_core/steady_core.dart';
 
+import 'glucose_save.dart';
 import 'health_gateway.dart';
 
 /// A [HealthGateway] held in memory, for tests and headless e2e runs.
@@ -91,7 +92,7 @@ final class FakeHealthGateway implements HealthGateway {
   Future<void> writeGlucose(List<GlucoseReading> readings) async {
     if (writeFailure != null) throw writeFailure!;
     for (final r in readings) {
-      final id = 'steady-glucose-${r.time.millisecondsSinceEpoch}';
+      final id = glucoseSyncId(r);
       glucose
         ..removeWhere((s) => s.id == id)
         ..add(

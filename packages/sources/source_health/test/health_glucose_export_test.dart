@@ -77,14 +77,11 @@ void main() {
     );
   });
 
-  test('client record ids are stable per reading time', () {
-    expect(
-      glucoseClientRecordId(reading(0)),
-      glucoseClientRecordId(reading(0, 140)),
-    );
-    expect(
-      glucoseClientRecordId(reading(0)),
-      isNot(glucoseClientRecordId(reading(5))),
-    );
+  test('saving the same readings twice leaves each once', () async {
+    await target.write([reading(0), reading(5)]);
+    await target.write([reading(0, 140), reading(5)]);
+    final steady = gateway.glucose.where((s) => s.sourceId == steadyAppId);
+    expect(steady.map((s) => s.time), unorderedEquals([at(0), at(5)]));
+    expect(steady.firstWhere((s) => s.time == at(0)).value, 140);
   });
 }

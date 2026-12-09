@@ -23,6 +23,7 @@ import 'content.dart';
 import 'file_key_value_store.dart';
 import 'background_channel.dart';
 import 'glance_channel.dart';
+import 'health_channel.dart';
 import 'live_activity_channel.dart';
 import 'licenses.dart';
 import 'secure_secret_store.dart';
@@ -729,7 +730,10 @@ Future<HealthGlucoseSource?> _healthSource(
       ? InMemorySecretStore()
       : FileKeyValueStore(File('${support.path}/source_flags.json'));
   final source = HealthGlucoseSource(
-    gateway: PluginHealthGateway(),
+    gateway: PluginHealthGateway(
+      appleSaver: saveGlucoseOverChannel,
+      clock: clock,
+    ),
     clock: clock,
     store: store,
   );

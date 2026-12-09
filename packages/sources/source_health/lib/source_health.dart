@@ -22,6 +22,7 @@ export 'src/health_activity_source.dart';
 export 'src/health_diagnostics.dart';
 export 'src/health_gateway.dart';
 export 'src/health_glucose_export.dart';
+export 'src/glucose_save.dart';
 export 'src/health_glucose_source.dart';
 export 'src/health_sleep_source.dart';
 export 'src/health_steps_source.dart';

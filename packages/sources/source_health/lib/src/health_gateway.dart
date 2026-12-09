@@ -1,6 +1,8 @@
 import 'package:meta/meta.dart';
 import 'package:steady_core/steady_core.dart';
 
+import 'glucose_save.dart';
+
 /// Which health store the phone has.
 enum HealthPlatform {
   appleHealth('Apple Health'),
@@ -178,10 +180,10 @@ abstract interface class HealthGateway {
   /// on iOS).
   Future<bool?> hasGlucoseAccess();
 
-  /// Saves each reading as one glucose sample in mg/dL. Where the store
-  /// supports it (Health Connect) a sample saved again replaces the first
-  /// one. Throws [SourceException] when a sample could not be saved; the
-  /// ones before it stay saved.
+  /// Saves each reading as one glucose sample in mg/dL, tagged with its
+  /// [glucoseSyncId] so a reading saved again replaces its first sample
+  /// instead of adding a second one. Throws [SourceException] when a
+  /// sample could not be saved; the ones before it stay saved.
   Future<void> writeGlucose(List<GlucoseReading> readings);
 
   /// Glucose samples with `from <= time <= to`, in any order.

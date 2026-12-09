@@ -4,16 +4,36 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:health/health.dart';
 import 'package:steady_core/steady_core.dart';
 
+import 'glucose_save.dart';
 import 'health_gateway.dart';
 
 /// [HealthGateway] over the `health` plugin (HealthKit on iOS, Health
 /// Connect on Android). Kept thin: it only copies plugin data points into
 /// gateway records and plugin errors into [SourceException]s. All rules
 /// live in the mapping functions, which are tested without a device.
+///
+/// Glucose is saved with sync tags ([GlucoseSave]) so the store keeps one
+/// sample per reading. On iOS the plugin drops them, so [appleSaver] (the
+/// app's `steady/health` channel) saves there instead when given.
 final class PluginHealthGateway implements HealthGateway {
-  PluginHealthGateway({Health? health}) : _health = health ?? Health();
+  PluginHealthGateway({
+    Health? health,
+    this.appleSaver,
+    this.clock = systemClock,
+    bool? ios,
+  }) : _health = health ?? Health(),
+       _ios = ios ?? Platform.isIOS;
+
+  final bool _ios;
 
   final Health _health;
+
+  /// Saves tagged glucose to Apple Health; null leaves it to the plugin,
+  /// which saves untagged samples there.
+  final GlucoseSaver? appleSaver;
+
+  /// Stamps each save's sync version.
+  final Clock clock;
   bool _configured = false;
 
   static const _glucose = HealthDataType.BLOOD_GLUCOSE;
@@ -110,22 +130,29 @@ final class PluginHealthGateway implements HealthGateway {
 
   @override
   Future<void> writeGlucose(List<GlucoseReading> readings) async {
+    if (readings.isEmpty) return;
+    final saves = glucoseSaves(readings, clock());
+    final apple = appleSaver;
+    if (_ios && apple != null) {
+      await apple(saves);
+      return;
+    }
     await _configure();
-    for (final r in readings) {
+    for (final s in saves) {
       final ok = await _guard(
         () => _health.writeHealthData(
-          value: r.mgdl,
+          value: s.mgdl,
           unit: HealthDataUnit.MILLIGRAM_PER_DECILITER,
           type: _glucose,
-          startTime: r.time,
-          clientRecordId: glucoseClientRecordId(r),
-          clientRecordVersion: 1,
+          startTime: s.time,
+          clientRecordId: s.syncId,
+          clientRecordVersion: s.syncVersion.toDouble(),
         ),
       );
       if (!ok) {
         throw SourceException(
           SourceErrorKind.unknown,
-          'Could not save the reading at ${r.time.toIso8601String()}',
+          'Could not save the reading at ${s.time.toIso8601String()}',
         );
       }
     }
@@ -226,11 +253,6 @@ final class PluginHealthGateway implements HealthGateway {
     _ => SourceErrorKind.unknown,
   };
 }
-
-/// The id Health Connect keeps for a reading Steady saved, so saving the
-/// same reading again replaces it instead of adding a second sample.
-String glucoseClientRecordId(GlucoseReading r) =>
-    'steady-glucose-${r.time.millisecondsSinceEpoch}';
 
 /// Copies a plugin glucose data point into a gateway sample, or null when
 /// it holds no number.
