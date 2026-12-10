@@ -200,6 +200,7 @@ final class SqlSettingsStore implements SettingsStore {
     'targetVeryHigh': s.targetRange.veryHigh,
     'rangePreset': s.rangePreset.name,
     'activeSource': s.activeSource?.value,
+    'activeSourceOn': s.activeSourceOn,
     'disclaimerAccepted': s.disclaimerAccepted,
     'onboardingComplete': s.onboardingComplete,
     'chartHintSeen': s.chartHintSeen,
@@ -218,6 +219,7 @@ final class SqlSettingsStore implements SettingsStore {
       targetRange: range,
       rangePreset: preset,
       activeSource: source is String ? SourceId(source) : null,
+      activeSourceOn: json['activeSourceOn'] as bool? ?? d.activeSourceOn,
       disclaimerAccepted:
           json['disclaimerAccepted'] as bool? ?? d.disclaimerAccepted,
       onboardingComplete:

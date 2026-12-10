@@ -15,8 +15,9 @@ enum HealthPlatform {
 }
 
 /// The bundle id (iOS) and package name (Android) Steady writes to the
-/// health store as. Samples from it are Steady's own exports and are never
-/// read back as glucose.
+/// health store as. Samples from it are Steady's own saves: read back as
+/// health glucose (see `mapGlucoseSamples`), never taken for another
+/// app's when saving.
 const steadyAppId = 'io.github.aliaksandrkazarez.steady';
 
 /// Whether the health store can be used on this phone.
@@ -159,6 +160,12 @@ abstract interface class HealthGateway {
   /// HealthKit hides that.
   Future<bool> requestAccess();
 
+  /// Shows one system permission sheet for everything Steady reads:
+  /// glucose, steps, workouts and sleep ("Choose in Apple Health" the
+  /// first time). Same answers as [requestAccess]; each kind's own request
+  /// after it shows nothing for kinds already answered.
+  Future<bool> requestReadAccess();
+
   /// Asks to read steps only, for the steps import. Same answers as
   /// [requestAccess].
   Future<bool> requestStepsAccess();
@@ -197,4 +204,9 @@ abstract interface class HealthGateway {
     DateTime from,
     DateTime to,
   );
+
+  /// Whether Steady may save glucose: true or false where the store tells
+  /// (Apple Health does for saving, though never for reading), null where
+  /// it does not. False also before the save sheet was ever shown.
+  Future<bool?> hasGlucoseWriteAccess();
 }

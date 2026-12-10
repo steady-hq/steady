@@ -70,8 +70,12 @@ Future<void> connectLibreLinkUp(WidgetTester tester) async {
   expect(find.textContaining('Showing glucose shared by Alex'), findsOneWidget);
   expect(find.textContaining('Found 144 readings'), findsOneWidget);
   await tapKey(tester, 'setup.action');
+  // The glucose source page: in use, with the account it reads.
+  expect(find.text('Use LibreLinkUp'), findsOneWidget);
+  expect(find.text(email), findsOneWidget);
+  expect(find.text('Alex'), findsOneWidget);
   await tapKey(tester, 'page.back');
-  expect(find.text('LibreLinkUp · Connected'), findsOneWidget);
+  expect(find.text('LibreLinkUp · just now'), findsOneWidget);
 
   // Home shows the synced history from LibreLinkUp.
   await tapKey(tester, 'tab.home');

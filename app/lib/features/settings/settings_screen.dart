@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:steady_core/steady_core.dart' show GlucoseUnit;
 import 'package:steady_features/steady_features.dart';
 import 'package:steady_ui/steady_ui.dart' hide GlucoseUnit;
+import 'package:steady_ui/steady_ui.dart' as ui show SourceStatus;
 
 import '../../app/dependencies.dart';
 import '../../app/links.dart';
@@ -12,6 +13,7 @@ import '../../app/routes.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../shell/page.dart';
 import '../sources/source_status_ui.dart';
+import '../sources/rows.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -64,7 +66,8 @@ class SettingsScreen extends StatelessWidget {
             ),
             const _LiveActivitySection(),
             SizedBox(height: t.space.xxl),
-            const _DataSourcesSection(),
+            const _GlucoseSourceSection(),
+            const _FromHealthSection(),
             SizedBox(height: t.space.xxl),
             const _ReportNameSection(),
             SizedBox(height: t.space.xxl),
@@ -179,120 +182,118 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// Data sources: where glucose comes from, whether it is saved to Apple
-/// Health or Health Connect, and whether steps, workouts and sleep are
-/// read from there, each with its state, plus the way to the system page
-/// where health access is changed. The health rows are left out where the
-/// phone has no health store, and the save row while glucose comes from
-/// the health store itself.
-class _DataSourcesSection extends StatelessWidget {
-  const _DataSourcesSection();
+/// Glucose source: where glucose comes from and how it is, and whether
+/// the primary's readings are saved to Apple Health (only while a primary
+/// is on). The footer says where readings are kept, or where to allow
+/// saving when Apple Health refuses it.
+class _GlucoseSourceSection extends StatelessWidget {
+  const _GlucoseSourceSection();
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final accessUrl = AppScope.of(context).healthAccessUrl;
-    final workouts = context.watch<WorkoutImportCubit>();
-    final sleep = context.watch<SleepImportCubit>();
-    final steps = context.watch<StepsImportCubit>();
+    final store = AppScope.of(context).healthStoreName;
+    final sources = context.watch<SourcesCubit>().state;
+    final arrivals = context.watch<HealthArrivalsCubit>().state;
+    final newest = context.watch<NewestReadingCubit>().state;
     final export = context.watch<GlucoseExportCubit>();
-    final imports = <ImportSwitchCubit>[steps, workouts, sleep];
-    final store = [
-      ...imports,
-      export,
-    ].where((c) => c.state.available).map((c) => c.storeName).firstOrNull;
-    return BlocBuilder<SourcesCubit, SourcesState>(
-      builder: (context, sources) {
-        final row = sources.activeRow;
-        final canSave = export.showsFor(sources.active);
-        // A problem with one switch is said under the section; otherwise
-        // what the section is about, and what saving does while it is on.
-        final problem = [
-          if (canSave) export,
-          ...imports,
-        ].where((c) => c.state.available && c.hasProblem).firstOrNull;
-        final footer =
-            problem?.state.footer ??
-            (canSave && export.state.enabled
-                ? export.state.footer
-                : store == null
-                ? null
-                : DataSourcesCopy.footer(store, canSave: canSave));
-        return GroupedSection(
-          key: const Key('settings.data'),
-          header: DataSourcesCopy.header,
-          footer: footer,
-          children: [
-            if (row != null)
-              // Each row names the kind of data, with where it comes from
-              // under it.
-              SourceStatusRow(
-                key: const Key('settings.source'),
-                status: () {
-                  final s = uiSourceStatus(row);
-                  return SourceStatus(
-                    name: DataSourcesCopy.glucose,
-                    state: s.state,
-                    detail: '${s.name} · ${s.detail}',
-                  );
-                }(),
-                onTap: () => context.push(Routes.sources),
-              )
-            else
-              GroupedRow(
-                key: const Key('settings.source'),
-                title: l.settingsChooseSource,
-                subtitle: l.settingsNoSource,
-                trailing: const GroupedChevron(),
-                onTap: () => context.push(Routes.sources),
-              ),
-            if (canSave)
-              _ImportRow(
-                key: const Key('settings.export.row'),
-                switchKey: const Key('settings.export'),
-                title: GlucoseExportCopy.title(export.storeName),
-                subtitle: GlucoseExportCopy.subtitle(row?.name ?? ''),
-                view: export.state,
-                onChanged: export.setEnabled,
-              ),
-            if (steps.state.available)
-              _ImportRow(
-                key: const Key('settings.steps.row'),
-                switchKey: const Key('settings.steps'),
-                title: StepsImportCopy.title,
-                subtitle: steps.storeName,
-                view: steps.state,
-                onChanged: steps.setEnabled,
-              ),
-            if (workouts.state.available)
-              _ImportRow(
-                key: const Key('settings.workouts.row'),
-                switchKey: const Key('settings.workouts'),
-                title: WorkoutImportCopy.title,
-                subtitle: workouts.storeName,
-                view: workouts.state,
-                onChanged: workouts.setEnabled,
-              ),
-            if (sleep.state.available)
-              _ImportRow(
-                key: const Key('settings.sleep.row'),
-                switchKey: const Key('settings.sleep'),
-                title: SleepImportCopy.title,
-                subtitle: sleep.storeName,
-                view: sleep.state,
-                onChanged: sleep.setEnabled,
-              ),
-            if (store != null && accessUrl != null)
-              GroupedRow(
-                key: const Key('settings.health_access'),
-                title: DataSourcesCopy.manageAccess(store),
-                subtitle: DataSourcesCopy.manageAccessDetail,
-                trailing: const GroupedChevron(),
-                onTap: () => AppScope.of(context).openUrl(accessUrl),
-              ),
-          ],
-        );
-      },
+    final line = glucoseLine(
+      sources: sources,
+      arrivals: arrivals,
+      now: newest.now,
+      newestPrimary: newest.primary,
+      store: store,
+    );
+    final primary = sources.primaryRow;
+    // Saving follows the primary while it brings readings: not while it
+    // is off or signed out.
+    final showsSave =
+        primary != null &&
+        sources.primaryOn &&
+        !isSignedOut(primary) &&
+        export.showsFor(primary.id);
+    return GroupedSection(
+      key: const Key('settings.data'),
+      header: DataSourcesCopy.glucoseHeader,
+      footer: glucoseFooter(
+        store: store,
+        showsSave: showsSave,
+        save: export.state,
+        saveProblem: export.hasProblem,
+      ),
+      children: [
+        SourceStatusRow(
+          key: const Key('settings.source'),
+          status: ui.SourceStatus(
+            name: DataSourcesCopy.glucose,
+            state: uiSourceState(line.state),
+            detail: line.subtitle,
+          ),
+          onTap: () => context.push(Routes.sources),
+        ),
+        if (showsSave)
+          GroupedRow(
+            key: const Key('settings.export.row'),
+            title: GlucoseExportCopy.title(export.storeName),
+            trailing: export.state.busy
+                ? const CupertinoActivityIndicator()
+                : Semantics(
+                    label: GlucoseExportCopy.title(export.storeName),
+                    child: CupertinoSwitch(
+                      key: const Key('settings.export'),
+                      value: export.state.showsOn,
+                      onChanged: export.state.loaded ? export.setEnabled : null,
+                    ),
+                  ),
+          ),
+      ],
+    );
+  }
+}
+
+/// From Apple Health: what has arrived of each kind Steady reads, values
+/// only, and "Choose in Apple Health", which asks the first time and
+/// opens the system settings after that. Hidden where the phone has no
+/// health store.
+class _FromHealthSection extends StatelessWidget {
+  const _FromHealthSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.steady;
+    final store = AppScope.of(context).healthStoreName;
+    if (store == null) return const SizedBox.shrink();
+    final arrivals = context.watch<HealthArrivalsCubit>().state;
+    final now = context.watch<NewestReadingCubit>().state.now;
+    final choice = context.watch<HealthChoiceCubit>();
+    final rows = healthRows(
+      arrivals,
+      now: now,
+      formats: Formats(use24h: MediaQuery.alwaysUse24HourFormatOf(context)),
+    );
+    return Padding(
+      padding: EdgeInsets.only(top: t.space.xxl),
+      child: GroupedSection(
+        key: const Key('settings.health'),
+        header: DataSourcesCopy.fromHeader(store),
+        footer: DataSourcesCopy.healthFooter(
+          store,
+          anyMissing: arrivals.loaded && arrivals.anyMissing,
+        ),
+        children: [
+          for (final r in rows)
+            ValueRow(
+              key: Key('settings.health.${r.key}'),
+              title: r.title,
+              value: r.value,
+            ),
+          ActionRow(
+            key: const Key('settings.health.choose'),
+            label: DataSourcesCopy.choose(store),
+            busy: choice.state.busy,
+            onTap: choice.choose,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -331,42 +332,6 @@ class _LiveActivitySection extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// One switch: what it reads or saves, and from or to where.
-class _ImportRow extends StatelessWidget {
-  const _ImportRow({
-    super.key,
-    required this.switchKey,
-    required this.title,
-    required this.subtitle,
-    required this.view,
-    required this.onChanged,
-  });
-
-  final Key switchKey;
-  final String title;
-  final String subtitle;
-  final WorkoutImportView view;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return GroupedRow(
-      title: title,
-      subtitle: subtitle,
-      trailing: view.busy
-          ? const CupertinoActivityIndicator()
-          : Semantics(
-              label: title,
-              child: CupertinoSwitch(
-                key: switchKey,
-                value: view.enabled,
-                onChanged: view.loaded ? onChanged : null,
-              ),
-            ),
     );
   }
 }

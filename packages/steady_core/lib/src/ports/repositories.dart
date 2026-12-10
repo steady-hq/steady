@@ -43,6 +43,11 @@ abstract interface class GlucoseRepository {
   /// The time of the oldest stored reading, or null when there is none.
   /// How far back a chart can scroll.
   Future<DateTime?> earliestTime();
+
+  /// Deletes every reading, of any source, with `time < cutoff`, and
+  /// anything cached from them. Returns how many readings were deleted.
+  /// Emits on [changes] when it deleted any. See `GlucoseRetention`.
+  Future<int> deleteBefore(DateTime cutoff);
 }
 
 /// Stored meals, activities and notes. Every implementation passes

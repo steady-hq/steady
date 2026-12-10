@@ -123,6 +123,70 @@ void main() {
     expect(publisher.published, hasLength(1));
   });
 
+  group('with the health store as secondary', () {
+    late FakeGlucoseSource health;
+
+    WidgetRefresh withHealth() => WidgetRefresh(
+      catalog: SourceCatalog([
+        SourceOption(source: source, name: 'Fake', description: 'Fake'),
+        SourceOption(source: health, name: 'Health', description: 'Health'),
+      ]),
+      settings: settings,
+      readings: readings,
+      syncState: syncState,
+      clock: clock.call,
+      feed: feed,
+      secondary: health,
+      log: log,
+    );
+
+    setUp(() {
+      health = FakeGlucoseSource(
+        id: SourceId.health,
+        capabilities: const SourceCapabilities(live: false),
+      );
+    });
+
+    test('syncs it next to the primary', () async {
+      await withHealth().run();
+      expect(source.fetchCalls, isNotEmpty);
+      expect(health.fetchCalls, isNotEmpty);
+      expect(log.lines, hasLength(2));
+    });
+
+    test('syncs only it while the primary is off', () async {
+      await settings.write(
+        const AppSettings(
+          activeSource: _src,
+          activeSourceOn: false,
+          onboardingComplete: true,
+        ),
+      );
+      health.add([
+        GlucoseReading(
+          time: _now.subtract(const Duration(minutes: 4)),
+          mgdl: 131,
+          source: SourceId.health,
+        ),
+      ]);
+      await withHealth().run();
+      expect(source.fetchCalls, isEmpty);
+      expect(health.fetchCalls, isNotEmpty);
+      expect(publisher.published.single.valueText, '131');
+    });
+
+    test('syncs it once when it is also the active source', () async {
+      await settings.write(
+        const AppSettings(
+          activeSource: SourceId.health,
+          onboardingComplete: true,
+        ),
+      );
+      await withHealth().run();
+      expect(log.lines, ['widgets: background: health fetched 0 readings']);
+    });
+  });
+
   group('while the app is open', () {
     test('does not sync a live source again, only publishes', () async {
       source = FakeGlucoseSource(

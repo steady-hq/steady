@@ -84,6 +84,23 @@ final class PluginHealthGateway implements HealthGateway {
   }
 
   @override
+  Future<bool> requestReadAccess() async {
+    await _configure();
+    final types = _available([
+      _glucose,
+      HealthDataType.STEPS,
+      HealthDataType.WORKOUT,
+      ..._sleepStages,
+    ]);
+    return _guard(
+      () => _health.requestAuthorization(
+        types,
+        permissions: [for (final _ in types) HealthDataAccess.READ],
+      ),
+    );
+  }
+
+  @override
   Future<bool> requestStepsAccess() async {
     await _configure();
     return _guard(
@@ -166,6 +183,17 @@ final class PluginHealthGateway implements HealthGateway {
       () => _health.hasPermissions(
         const [_glucose],
         permissions: const [HealthDataAccess.READ],
+      ),
+    );
+  }
+
+  @override
+  Future<bool?> hasGlucoseWriteAccess() async {
+    await _configure();
+    return _guard(
+      () => _health.hasPermissions(
+        const [_glucose],
+        permissions: const [HealthDataAccess.WRITE],
       ),
     );
   }

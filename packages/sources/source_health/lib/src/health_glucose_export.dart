@@ -29,6 +29,9 @@ final class HealthGlucoseExportTarget implements GlucoseExportTarget {
   }
 
   @override
+  Future<bool?> canWrite() => gateway.hasGlucoseWriteAccess();
+
+  @override
   Future<void> write(List<GlucoseReading> readings) =>
       gateway.writeGlucose(readings);
 }

@@ -239,6 +239,36 @@ void main() {
       expect((await store.read()).handled.length, 3);
     });
 
+    test('saves nothing while the active source is turned off', () async {
+      await readings.upsert(_every5(0, 10));
+      final e = exporter();
+      await settings.write(
+        const AppSettings(
+          activeSource: SourceId.libre3Ble,
+          activeSourceOn: false,
+        ),
+      );
+      final r = await e.enable();
+      expect(r!.skipped, isTrue);
+      expect(target.saved, isEmpty);
+      await settings.write(const AppSettings(activeSource: SourceId.libre3Ble));
+      expect((await e.run()).saved, 3);
+    });
+
+    test(
+      'never saves health readings, Steady\'s read-back ones included',
+      () async {
+        await readings.upsert([
+          ..._every5(0, 10),
+          for (final r in _every5(0, 30)) r.copyWith(source: SourceId.health),
+        ]);
+        final e = exporter();
+        await e.enable();
+        expect(target.saved.map((r) => r.source).toSet(), {SourceId.libre3Ble});
+        expect(target.saved.length, 3);
+      },
+    );
+
     test('forgets saved keys older than the backfill', () async {
       await readings.upsert(_every5(0, 10));
       final e = exporter();

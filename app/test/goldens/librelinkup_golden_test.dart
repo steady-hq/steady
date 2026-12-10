@@ -41,11 +41,14 @@ void main() {
       dependencies: fakeDependencies(
         settings: onboarded,
         extraSources: [libreLinkUpOption(source)],
+        // Connected, it offers to save to Apple Health.
+        exportTarget: FakeGlucoseExportTarget(),
       ),
     );
     await tester.tapKey('tab.settings');
     await tester.tapKey('settings.source');
     await tester.tapKey('source.librelinkup');
+    // Sign In waits for both fields.
     await shot(tester, 'librelinkup_sign_in');
 
     await tester.enterText(input('email'), server.email);

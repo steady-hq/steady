@@ -9,8 +9,14 @@ import '../../l10n/gen/app_localizations.dart';
 
 /// The one screen every source's setup renders with. It shows the current
 /// [SetupStep] and answers it through the [SetupCubit].
+///
+/// Credentials can be sent once every field is filled. When the source
+/// connects, it offers to save its readings to Apple Health.
 class SetupScreen extends StatefulWidget {
-  const SetupScreen({super.key});
+  const SetupScreen({super.key, this.sourceId});
+
+  /// The source being set up, for the save switch on the last step.
+  final SourceId? sourceId;
 
   @override
   State<SetupScreen> createState() => _SetupScreenState();
@@ -21,7 +27,14 @@ class _SetupScreenState extends State<SetupScreen> {
 
   TextEditingController _controller(SetupField f) => _fields.putIfAbsent(
     f.key,
-    () => TextEditingController(text: f.initialValue),
+    () =>
+        TextEditingController(text: f.initialValue)
+          ..addListener(() => setState(() {})),
+  );
+
+  /// Whether every field of [step] has something in it.
+  bool _filled(SetupCredentials step) => step.fields.every(
+    (f) => (_fields[f.key]?.text ?? f.initialValue ?? '').trim().isNotEmpty,
   );
 
   @override
@@ -44,6 +57,9 @@ class _SetupScreenState extends State<SetupScreen> {
       builder: (context, state) {
         final cubit = context.read<SetupCubit>();
         final step = state.step;
+        final ready = step is! SetupCredentials || _filled(step);
+        final export = context.watch<GlucoseExportCubit>();
+        final id = widget.sourceId;
         final body = <Widget>[
           if (step.body != null)
             Padding(
@@ -82,7 +98,7 @@ class _SetupScreenState extends State<SetupScreen> {
                       textInputAction: f == step.fields.last
                           ? TextInputAction.done
                           : TextInputAction.next,
-                      onSubmitted: f == step.fields.last && !state.busy
+                      onSubmitted: f == step.fields.last && !state.busy && ready
                           ? (_) => cubit.submit({
                               for (final e in _fields.entries)
                                 e.key: e.value.text,
@@ -92,7 +108,68 @@ class _SetupScreenState extends State<SetupScreen> {
                 ],
               ),
             ),
+            if (step.helpTitle case final help?) ...[
+              SizedBox(height: t.space.xxl),
+              Semantics(
+                header: true,
+                child: Text(
+                  help,
+                  style: t.type.headline.copyWith(color: t.colors.labelPrimary),
+                ),
+              ),
+              SizedBox(height: t.space.s),
+              for (final (i, line) in step.helpSteps.indexed)
+                Padding(
+                  padding: EdgeInsets.only(bottom: t.space.xs),
+                  // The number hangs, so a wrapped step lines up under its
+                  // first word.
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 22,
+                        child: Text(
+                          '${i + 1}.',
+                          style: t.type.body.copyWith(
+                            color: t.colors.labelSecondary,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          line,
+                          style: t.type.body.copyWith(
+                            color: t.colors.labelSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ],
+          if (step is SetupDone && id != null && export.showsFor(id))
+            GroupedSection(
+              key: const Key('setup.export'),
+              children: [
+                GroupedRow(
+                  title: GlucoseExportCopy.title(export.storeName),
+                  subtitle: DataSourcesCopy.saveSubtitle,
+                  trailing: export.state.busy
+                      ? const CupertinoActivityIndicator()
+                      : Semantics(
+                          label: GlucoseExportCopy.title(export.storeName),
+                          child: CupertinoSwitch(
+                            key: const Key('setup.export.switch'),
+                            value: export.state.showsOn,
+                            onChanged: export.state.loaded
+                                ? export.setEnabled
+                                : null,
+                          ),
+                        ),
+                ),
+              ],
+            ),
           if (step is SetupSearching || state.busy)
             LoadingState(message: l.setupWorking),
         ];
@@ -127,23 +204,33 @@ class _SetupScreenState extends State<SetupScreen> {
                       children: [
                         SizedBox(
                           height: 44,
-                          child: Row(
+                          // The title centered on the screen, whether or
+                          // not Cancel is there.
+                          child: Stack(
+                            alignment: Alignment.center,
                             children: [
-                              if (step is! SetupDone)
-                                PlainButton(
-                                  key: const Key('setup.cancel'),
-                                  label: l.commonCancel,
-                                  onPressed: () => _close(context),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 72,
                                 ),
-                              const Spacer(),
-                              Text(
-                                state.sourceName,
-                                style: t.type.headline.copyWith(
-                                  color: t.colors.labelPrimary,
+                                child: Text(
+                                  state.sourceName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: t.type.headline.copyWith(
+                                    color: t.colors.labelPrimary,
+                                  ),
                                 ),
                               ),
-                              const Spacer(),
-                              const SizedBox(width: 60),
+                              if (step is! SetupDone)
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: PlainButton(
+                                    key: const Key('setup.cancel'),
+                                    label: l.commonCancel,
+                                    onPressed: () => _close(context),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -185,7 +272,7 @@ class _SetupScreenState extends State<SetupScreen> {
                               key: const Key('setup.action'),
                               label: actionLabel,
                               loading: state.busy,
-                              onPressed: state.busy
+                              onPressed: state.busy || !ready
                                   ? null
                                   : step is SetupDone
                                   ? () => _close(context)

@@ -48,6 +48,16 @@ final class FakeHealthGateway implements HealthGateway {
     return grant;
   }
 
+  /// How many times the sheet for everything Steady reads was shown.
+  int readAccessRequests = 0;
+
+  @override
+  Future<bool> requestReadAccess() async {
+    readAccessRequests++;
+    if (grant && platform == HealthPlatform.healthConnect) access = true;
+    return grant;
+  }
+
   /// How many times the workouts-only sheet was shown.
   int workoutAccessRequests = 0;
   int sleepAccessRequests = 0;
@@ -83,6 +93,7 @@ final class FakeHealthGateway implements HealthGateway {
   @override
   Future<bool> requestGlucoseWriteAccess() async {
     writeAccessRequests++;
+    writeAccess = grantWrite;
     return grantWrite;
   }
 
@@ -110,6 +121,13 @@ final class FakeHealthGateway implements HealthGateway {
 
   @override
   Future<bool?> hasGlucoseAccess() async => access;
+
+  /// What [hasGlucoseWriteAccess] answers; the save sheet sets it to its
+  /// answer. Null where the store does not tell.
+  bool? writeAccess;
+
+  @override
+  Future<bool?> hasGlucoseWriteAccess() async => writeAccess;
 
   @override
   Future<HealthGlucoseRead> readGlucose(DateTime from, DateTime to) async {

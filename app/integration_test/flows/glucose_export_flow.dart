@@ -75,12 +75,8 @@ Future<void> saveGlucoseToHealth(WidgetTester tester) async {
   final toggle = find.byKey(const Key('settings.export'));
   await reveal(tester, toggle);
   expect(find.text('Save to Apple Health'), findsOneWidget);
-  expect(find.text('Glucose from Sensor'), findsOneWidget);
   expect(saved(), isEmpty);
-  expect(
-    find.text(DataSourcesCopy.footer('Apple Health', canSave: true)),
-    findsOneWidget,
-  );
+  expect(find.text(DataSourcesCopy.keepsAYear('Apple Health')), findsOneWidget);
 
   await tapKey(tester, 'settings.export');
   expect(gateway.writeAccessRequests, 1);
@@ -88,7 +84,6 @@ Future<void> saveGlucoseToHealth(WidgetTester tester) async {
   expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
   // 12 five-minute readings, less the one already in Apple Health.
   expect(saved(), hasLength(11));
-  expect(find.text(GlucoseExportCopy.footer('Apple Health')), findsOneWidget);
 
   // A new reading arrives and follows on its own.
   clock.advance(const Duration(minutes: 5));

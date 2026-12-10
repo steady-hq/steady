@@ -81,7 +81,7 @@ final class GlucoseExportResult {
   final int saved;
 
   /// True when nothing was asked of the store: export is off, or the
-  /// active source is not one that is exported.
+  /// active source is turned off or not one that is exported.
   final bool skipped;
 
   /// Set when the store failed. What was saved before stays saved.
@@ -179,8 +179,9 @@ final class GlucoseExporter {
   Future<GlucoseExportResult> _run() async {
     final state = await store.read();
     if (!state.enabled) return const GlucoseExportResult(skipped: true);
-    final active = (await settings.read()).activeSource;
-    if (!isExportable(active)) {
+    final current = await settings.read();
+    final active = current.activeSource;
+    if (!isExportable(active) || !current.activeSourceOn) {
       return const GlucoseExportResult(skipped: true);
     }
     final now = clock().toUtc();

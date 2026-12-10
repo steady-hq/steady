@@ -295,6 +295,12 @@ final class FakeGlucoseExportTarget implements GlucoseExportTarget {
   /// How many times access was asked for.
   int accessRequests = 0;
 
+  /// What [canWrite] answers.
+  bool? writeAllowed = true;
+
+  @override
+  Future<bool?> canWrite() async => writeAllowed;
+
   @override
   Future<bool> requestAccess() async {
     accessRequests++;

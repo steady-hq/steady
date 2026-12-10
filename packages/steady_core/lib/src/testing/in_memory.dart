@@ -93,6 +93,21 @@ final class InMemoryGlucoseRepository implements GlucoseRepository {
 
   @override
   Future<DateTime?> earliestTime() async => _series.first?.time;
+
+  @override
+  Future<int> deleteBefore(DateTime cutoff) async {
+    final gone = [
+      for (final r in _store.values)
+        if (r.time.isBefore(cutoff)) r,
+    ];
+    if (gone.isEmpty) return 0;
+    for (final r in gone) {
+      _store.remove(_key(r));
+    }
+    _resolved = null;
+    _changes.add(TimeRange.covering([for (final r in gone) r.time]));
+    return gone.length;
+  }
 }
 
 final class InMemoryLogRepository implements LogRepository {

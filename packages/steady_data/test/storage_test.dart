@@ -111,6 +111,41 @@ void main() {
       },
     );
 
+    test('pruning drops the readings and the levels of their days', () async {
+      Future<List<int>> days() async => [
+        for (final r
+            in await storage.database
+                .customSelect('SELECT day FROM reading_levels ORDER BY day')
+                .get())
+          r.read<int>('day'),
+      ];
+
+      for (final res in [Resolution.oneHour, Resolution.fifteenMinutes]) {
+        await storage.glucose.range(_at(0), _at(3 * 24 * 60), resolution: res);
+      }
+      expect((await days()).length, 6);
+      final lastDay = (await days()).last;
+
+      final cutoff = _at(24 * 60 + 90);
+      final deleted = await storage.glucose.deleteBefore(cutoff);
+      await reference.deleteBefore(cutoff);
+      expect(deleted, greaterThan(0));
+      expect(await days(), [lastDay, lastDay], reason: 'day 3 untouched');
+      for (final res in Resolution.values) {
+        final got = await storage.glucose.range(
+          _at(0),
+          _at(3 * 24 * 60),
+          resolution: res,
+        );
+        final want = await reference.range(
+          _at(0),
+          _at(3 * 24 * 60),
+          resolution: res,
+        );
+        expect(got.readings, want.readings, reason: '$res');
+      }
+    });
+
     test('latest matches the resolved series', () async {
       expect(await storage.glucose.latest(), await reference.latest());
     });
@@ -282,6 +317,7 @@ void main() {
       targetRange: TargetRange(veryLow: 50, low: 80, high: 170, veryHigh: 280),
       rangePreset: RangePreset.custom,
       activeSource: SourceId.libreLinkUp,
+      activeSourceOn: false,
       disclaimerAccepted: true,
       onboardingComplete: true,
       liveActivity: true,
@@ -289,6 +325,11 @@ void main() {
     expect(
       SqlSettingsStore.decodeSettings(SqlSettingsStore.encodeSettings(s)),
       s,
+    );
+    // Saved before the on/off switch: the source is on.
+    expect(
+      SqlSettingsStore.decodeSettings({'activeSource': 'librelinkup'}),
+      const AppSettings(activeSource: SourceId.libreLinkUp),
     );
   });
 

@@ -149,3 +149,32 @@ abstract interface class GlucoseSource {
   /// needsSetup. Stored readings are not touched.
   Future<void> disconnect();
 }
+
+/// The account a signed-in source reads with, for its settings page.
+/// Empty strings mean the service did not say.
+@immutable
+final class SourceAccount {
+  const SourceAccount({required this.email, this.sharedBy = ''});
+
+  /// The email the source signed in with.
+  final String email;
+
+  /// The name of the person whose glucose the account follows; empty
+  /// when the service gave none.
+  final String sharedBy;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SourceAccount &&
+      other.email == email &&
+      other.sharedBy == sharedBy;
+
+  @override
+  int get hashCode => Object.hash(email, sharedBy);
+}
+
+/// A [GlucoseSource] that signs in to an account and can say which.
+abstract interface class AccountSource {
+  /// The signed-in account; null while signed out.
+  SourceAccount? get account;
+}

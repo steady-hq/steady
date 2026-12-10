@@ -204,6 +204,21 @@ void main() {
     expect(next.copyWith(activeSource: () => null), s);
   });
 
+  test('AppSettings: the health store is never the primary source', () {
+    const s = AppSettings();
+    expect(s.primarySource, isNull);
+    expect(s.activeSourceOn, isTrue);
+    expect(
+      s.copyWith(activeSource: () => SourceId.health).primarySource,
+      isNull,
+    );
+    final llu = s.copyWith(activeSource: () => SourceId.libreLinkUp);
+    expect(llu.primarySource, SourceId.libreLinkUp);
+    final off = llu.copyWith(activeSourceOn: false);
+    expect(off.primarySource, SourceId.libreLinkUp, reason: 'still chosen');
+    expect(off, isNot(llu));
+  });
+
   test('SourceStatus transitions', () {
     const connected = SourceStatus.connected();
     const stale = SourceStatus.stale();

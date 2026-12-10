@@ -40,9 +40,10 @@ void main() {
     await tester.scrollUntilVisible(
       find.byType(Disclaimer),
       300,
+      // The page's list: the period picker above scrolls away.
       scrollable: find
-          .ancestor(
-            of: find.byKey(const Key('insights.period')),
+          .descendant(
+            of: find.byKey(const Key('page.scroll')),
             matching: find.byType(Scrollable),
           )
           .first,

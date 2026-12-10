@@ -66,6 +66,35 @@ void main() {
   );
 
   group('setup', () {
+    test('says which account it signed in with, and forgets it', () async {
+      final s = _setup();
+      await s.source.restore();
+      expect(s.source.account, isNull);
+      await _signIn(s.source);
+      expect(
+        s.source.account,
+        const SourceAccount(email: 'follower@example.com', sharedBy: 'Alex'),
+      );
+      final again = LibreLinkUpSource(
+        client: s.server.client,
+        clock: s.clock.call,
+        store: s.store,
+      );
+      await again.restore();
+      expect(again.account?.email, 'follower@example.com');
+      await again.disconnect();
+      expect(again.account, isNull);
+      await again.dispose();
+      await s.source.dispose();
+    });
+
+    test('the sign-in step explains how to get an account', () {
+      final step = LluTexts.signIn();
+      expect(step.actionLabel, 'Sign In');
+      expect(step.helpTitle, 'Don’t have a LibreLinkUp account yet?');
+      expect(step.helpSteps, hasLength(3));
+    });
+
     test('signs in through the region redirect and both documents', () async {
       final s = _setup(
         server: (c) =>

@@ -69,6 +69,41 @@ void main() {
     await cubit.close();
   });
 
+  test('a store that refuses saving shows the switch off', () async {
+    await store.write(WorkoutImportState(enabled: true));
+    target.writeAllowed = false;
+    final cubit = GlucoseExportCubit(exporter: exporter, store: store);
+    await _flush();
+    await _flush();
+    expect(cubit.state.enabled, isTrue);
+    expect(cubit.state.refused, isTrue);
+    expect(cubit.state.showsOn, isFalse);
+    expect(cubit.state.footer, GlucoseExportCopy.declined('Apple Health'));
+
+    // Allowed again in Apple Health, checked on resume.
+    target.writeAllowed = true;
+    await cubit.checkAccess();
+    expect(cubit.state.refused, isFalse);
+    expect(cubit.state.showsOn, isTrue);
+    expect(cubit.state.footer, GlucoseExportCopy.footer('Apple Health'));
+
+    // A store that does not tell changes nothing.
+    target.writeAllowed = null;
+    await cubit.checkAccess();
+    expect(cubit.state.refused, isFalse);
+    await cubit.close();
+  });
+
+  test('a refusal does not count while the switch is off', () async {
+    target.writeAllowed = false;
+    final cubit = GlucoseExportCubit(exporter: exporter, store: store);
+    await _flush();
+    await cubit.checkAccess();
+    expect(cubit.state.refused, isFalse);
+    expect(cubit.state.footer, GlucoseExportCopy.footer('Apple Health'));
+    await cubit.close();
+  });
+
   test('a failed save says it will try again', () async {
     target.writeFailure = const SourceException(SourceErrorKind.unavailable);
     final cubit = GlucoseExportCubit(exporter: exporter, store: store);
@@ -89,19 +124,5 @@ void main() {
     expect(cubit.state.enabled, isFalse);
     expect(target.saved, hasLength(6));
     await cubit.close();
-  });
-
-  test('the section footer says when Steady may save', () {
-    expect(
-      DataSourcesCopy.footer('Apple Health'),
-      startsWith('Steady reads from Apple Health and never writes to it.'),
-    );
-    expect(
-      DataSourcesCopy.footer('Apple Health', canSave: true),
-      startsWith(
-        'Steady reads from Apple Health, and saves to it only while Save '
-        'to Apple Health is on.',
-      ),
-    );
   });
 }

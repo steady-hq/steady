@@ -334,30 +334,6 @@ abstract class AppLocalizations {
   /// **'Glucose source'**
   String get sourcesScreenTitle;
 
-  /// No description provided for @sourcesFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'One source is active at a time. Switching keeps the readings you already have.'**
-  String get sourcesFooter;
-
-  /// No description provided for @sourcesInUse.
-  ///
-  /// In en, this message translates to:
-  /// **'In use'**
-  String get sourcesInUse;
-
-  /// No description provided for @sourcesUse.
-  ///
-  /// In en, this message translates to:
-  /// **'Use this source'**
-  String get sourcesUse;
-
-  /// No description provided for @sourcesDisconnect.
-  ///
-  /// In en, this message translates to:
-  /// **'Disconnect'**
-  String get sourcesDisconnect;
-
   /// No description provided for @setupDoneAction.
   ///
   /// In en, this message translates to:
@@ -483,24 +459,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Target range'**
   String get settingsTargetRange;
-
-  /// No description provided for @settingsSourceHeader.
-  ///
-  /// In en, this message translates to:
-  /// **'Source'**
-  String get settingsSourceHeader;
-
-  /// No description provided for @settingsNoSource.
-  ///
-  /// In en, this message translates to:
-  /// **'No source connected'**
-  String get settingsNoSource;
-
-  /// No description provided for @settingsChooseSource.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a source'**
-  String get settingsChooseSource;
 
   /// No description provided for @settingsLearnHeader.
   ///

@@ -19,7 +19,7 @@ import 'setup_texts.dart';
 /// while someone listens, which the app does in the foreground.
 ///
 /// Call [restore] once after creating it.
-final class LibreLinkUpSource implements GlucoseSource {
+final class LibreLinkUpSource implements GlucoseSource, AccountSource {
   LibreLinkUpSource({
     http.Client? client,
     required this.clock,
@@ -75,6 +75,14 @@ final class LibreLinkUpSource implements GlucoseSource {
 
   @override
   SourceId get id => SourceId.libreLinkUp;
+
+  /// The signed-in follower account and whose glucose it shows; null
+  /// while signed out. Never the password or token.
+  @override
+  SourceAccount? get account => switch (_session) {
+    null => null,
+    final s => SourceAccount(email: s.email, sharedBy: s.patientName),
+  };
 
   @override
   SourceCapabilities get capabilities => const SourceCapabilities(

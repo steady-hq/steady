@@ -40,9 +40,9 @@ FakeHealthGateway workoutGateway() {
   );
 }
 
-/// Turn on "Import workouts" in Settings; the run shows on Home once, like
-/// a logged activity, survives a refresh without doubling, and stays
-/// deleted after the person deletes it.
+/// "Choose in Apple Health" in Settings turns on the workout import; the
+/// run shows on Home once, like a logged activity, survives a refresh
+/// without doubling, and stays deleted after the person deletes it.
 Future<void> importWorkoutsFromHealth(WidgetTester tester) async {
   final gateway = workoutGateway();
   final deps = e2eDependencies(
@@ -54,9 +54,8 @@ Future<void> importWorkoutsFromHealth(WidgetTester tester) async {
   // Nothing is imported until the person turns it on.
   expect(find.text('Run', skipOffstage: false), findsNothing);
   await tapKey(tester, 'tab.settings');
-  await reveal(tester, find.byKey(const Key('settings.workouts')));
-  expect(find.textContaining('Steady reads from Apple Health'), findsOneWidget);
-  await tapKey(tester, 'settings.workouts');
+  expect(find.text('Workouts'), findsOneWidget);
+  await tapKey(tester, 'settings.health.choose');
   expect(gateway.workoutAccessRequests, 1);
   expect(gateway.accessRequests, 0, reason: 'asks for workouts only');
 
@@ -108,10 +107,10 @@ Future<void> importWorkoutsFromHealth(WidgetTester tester) async {
   await endApp(tester);
 }
 
-/// Turn on Sleep in Settings > Data sources: last night, written as stages
-/// with an awake gap, shades the chart as one sleep, shows on Home as one
-/// row with the wake-up and the glucose while asleep, and Insights adds the
-/// nights with sleep data to its overnight figures.
+/// "Choose in Apple Health" turns on the sleep import: last night, written
+/// as stages with an awake gap, shades the chart as one sleep, shows on
+/// Home as one row with the wake-up and the glucose while asleep, and
+/// Insights adds the nights with sleep data to its overnight figures.
 Future<void> importSleepFromHealth(WidgetTester tester) async {
   HealthActivityRecord stage(String id, DateTime start, int minutes) =>
       HealthActivityRecord(
@@ -138,8 +137,7 @@ Future<void> importSleepFromHealth(WidgetTester tester) async {
   await startApp(tester, deps);
 
   await tapKey(tester, 'tab.settings');
-  await reveal(tester, find.byKey(const Key('settings.sleep')));
-  await tapKey(tester, 'settings.sleep');
+  await tapKey(tester, 'settings.health.choose');
   expect(gateway.sleepAccessRequests, 1);
   expect(gateway.accessRequests, 0, reason: 'asks for sleep only');
 
@@ -175,9 +173,9 @@ Future<void> importSleepFromHealth(WidgetTester tester) async {
   await endApp(tester);
 }
 
-/// Turn on Steps in Settings > Data sources: it asks for steps only, Home
-/// lists the day's steps with the busiest hour and the steps after a
-/// meal, and reading again on resume never counts an hour twice.
+/// "Choose in Apple Health" turns on the steps import: it asks for steps
+/// only, Home lists the day's steps with the busiest hour and the steps
+/// after a meal, and reading again on resume never counts an hour twice.
 Future<void> importStepsFromHealth(WidgetTester tester) async {
   HealthActivityRecord hour(int h, double steps, {int minutes = 60}) =>
       HealthActivityRecord(
@@ -213,8 +211,7 @@ Future<void> importStepsFromHealth(WidgetTester tester) async {
     findsNothing,
   );
   await tapKey(tester, 'tab.settings');
-  await reveal(tester, find.byKey(const Key('settings.steps')));
-  await tapKey(tester, 'settings.steps');
+  await tapKey(tester, 'settings.health.choose');
   expect(gateway.stepsAccessRequests, 1);
   expect(gateway.accessRequests, 0, reason: 'asks for steps only');
 

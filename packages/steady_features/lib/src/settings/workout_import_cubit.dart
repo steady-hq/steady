@@ -88,31 +88,6 @@ abstract final class GlucoseExportCopy {
       'Couldn’t save to $store. Steady tries again with the next reading.';
 }
 
-/// Texts for the Data sources section of Settings.
-abstract final class DataSourcesCopy {
-  static const header = 'Data sources';
-  static const glucose = 'Glucose';
-
-  /// The row that opens the system settings for health access, and what
-  /// it does.
-  static String manageAccess(String store) => '$store access';
-  static const manageAccessDetail = 'Opens Settings';
-
-  /// Under the section: Steady reads, writes only while saving is on, and
-  /// where access is changed. Apple Health shows its access sheet once
-  /// per kind of data, so a switch turned on after access was given at
-  /// setup asks nothing. [canSave] is true where the save switch shows.
-  static String footer(String store, {bool canSave = false}) {
-    final writes = canSave
-        ? 'Steady reads from $store, and saves to it only while Save to '
-              '$store is on.'
-        : 'Steady reads from $store and never writes to it.';
-    return '$writes $store asks once for each kind of data, so a switch you '
-        'turn on later may ask nothing. To change access, open $store '
-        'access.';
-  }
-}
-
 /// What a Settings import row shows.
 @immutable
 final class WorkoutImportView {
@@ -122,6 +97,7 @@ final class WorkoutImportView {
     this.enabled = false,
     this.busy = false,
     this.footer = '',
+    this.refused = false,
   });
 
   /// False where the phone has no health store; the row is hidden.
@@ -135,17 +111,28 @@ final class WorkoutImportView {
   final bool busy;
   final String footer;
 
+  /// True when the store refuses what the switch is on for, though the
+  /// person turned it on (saving glucose turned off in Apple Health's
+  /// settings). The switch then shows off and [footer] says where to
+  /// allow it.
+  final bool refused;
+
+  /// What the switch shows: on, and not [refused].
+  bool get showsOn => enabled && !refused;
+
   WorkoutImportView copyWith({
     bool? loaded,
     bool? enabled,
     bool? busy,
     String? footer,
+    bool? refused,
   }) => WorkoutImportView(
     available: available,
     loaded: loaded ?? this.loaded,
     enabled: enabled ?? this.enabled,
     busy: busy ?? this.busy,
     footer: footer ?? this.footer,
+    refused: refused ?? this.refused,
   );
 
   @override
@@ -155,10 +142,12 @@ final class WorkoutImportView {
       other.loaded == loaded &&
       other.enabled == enabled &&
       other.busy == busy &&
-      other.footer == footer;
+      other.footer == footer &&
+      other.refused == refused;
 
   @override
-  int get hashCode => Object.hash(available, loaded, enabled, busy, footer);
+  int get hashCode =>
+      Object.hash(available, loaded, enabled, busy, footer, refused);
 }
 
 /// One "import from the health store" switch in Settings. Turning it on
@@ -269,16 +258,56 @@ final class SleepImportCubit extends ImportSwitchCubit {
 
 /// The "Save to Apple Health" switch in Settings > Data sources. Turning
 /// it on shows the store's save sheet, then saves the last two weeks.
+///
+/// While it is on, [checkAccess] asks the store whether saving is still
+/// allowed (at start, after turning it on, and on resume); when the store
+/// refuses, the state is [WorkoutImportView.refused].
 final class GlucoseExportCubit extends ImportSwitchCubit {
   GlucoseExportCubit({required GlucoseExporter? exporter, required super.store})
-    : super(
+    : _target = exporter?.target,
+      super(
         storeName: exporter?.target.name,
         enable: exporter == null ? null : () => _enableExport(exporter),
         disable: exporter?.disable,
         footer: GlucoseExportCopy.footer,
         declined: GlucoseExportCopy.declined,
         failed: GlucoseExportCopy.failed,
-      );
+      ) {
+    if (exporter != null) unawaited(checkAccess());
+  }
+
+  final GlucoseExportTarget? _target;
+
+  /// Asks the store whether saving is allowed and sets
+  /// [WorkoutImportView.refused]: true only while the switch is on and the
+  /// store says no. A store that does not tell, or fails to answer, leaves
+  /// the state as it is.
+  Future<void> checkAccess() async {
+    final target = _target;
+    if (target == null) return;
+    final bool refused;
+    try {
+      final on = (await store.read()).enabled;
+      refused = on && await target.canWrite() == false;
+    } on Object {
+      return;
+    }
+    if (isClosed || refused == state.refused) return;
+    emit(
+      state.copyWith(
+        refused: refused,
+        footer: refused
+            ? GlucoseExportCopy.declined(storeName)
+            : GlucoseExportCopy.footer(storeName),
+      ),
+    );
+  }
+
+  @override
+  Future<void> setEnabled(bool on) async {
+    await super.setEnabled(on);
+    await checkAccess();
+  }
 
   /// Whether the switch shows while glucose comes from [active]: never
   /// for the health store itself, the sample data, or no source.

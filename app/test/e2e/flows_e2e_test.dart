@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../integration_test/flows/insights_flows.dart';
 import '../../integration_test/flows/learn_flows.dart';
+import '../../integration_test/flows/data_sources_flow.dart';
 import '../../integration_test/flows/feature_flags_flow.dart';
 import '../../integration_test/flows/glucose_export_flow.dart';
 import '../../integration_test/flows/health_source_flow.dart';
@@ -46,6 +47,10 @@ void main() {
   );
   testWidgets('switch feature flags', onPhone(switchFeatureFlags));
   testWidgets('connect LibreLinkUp', onPhone(connectLibreLinkUp));
+  testWidgets(
+    'glucose source and Apple Health',
+    onPhone(glucoseSourceAndAppleHealth),
+  );
   testWidgets('log a meal from Home', onPhone(logMealFromHome));
   testWidgets(
     'log, edit and delete an activity',

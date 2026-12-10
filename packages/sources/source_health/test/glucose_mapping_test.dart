@@ -105,7 +105,7 @@ void main() {
   });
 
   group('mapGlucoseSamples', () {
-    test('never reads back what Steady saved itself', () {
+    test('reads back what Steady saved itself, as health', () {
       final t = day.add(const Duration(hours: 8));
       final m = mapGlucoseSamples(
         [
@@ -115,9 +115,26 @@ void main() {
         from: from,
         to: to,
       );
-      expect(m.readings.map((r) => r.mgdl), [120]);
+      expect(m.readings.map((r) => r.mgdl), [110, 120]);
+      expect(m.readings.map((r) => r.source).toSet(), {SourceId.health});
       expect(m.report.own, 1);
       expect(m.report.toJson()['own'], 1);
+    });
+
+    test('another app wins over Steady at the same time', () {
+      final t = day.add(const Duration(hours: 8));
+      for (final order in [true, false]) {
+        final own = sample(t, 110, id: 'a', sourceId: steadyAppId);
+        final other = sample(t, 112, id: 'z', sourceId: 'zz.sensor');
+        final m = mapGlucoseSamples(
+          order ? [own, other] : [other, own],
+          from: from,
+          to: to,
+        );
+        expect(m.readings.single.mgdl, 112);
+        expect(m.report.duplicates, 1);
+        expect(m.report.own, 0);
+      }
     });
 
     test('converts mmol/L to mg/dL', () {

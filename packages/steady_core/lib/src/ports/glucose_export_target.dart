@@ -18,6 +18,11 @@ abstract interface class GlucoseExportTarget {
   /// does not let Steady read.
   Future<List<DateTime>> othersSamples(DateTime from, DateTime to);
 
+  /// Whether saving is allowed now: false when the store refuses it (the
+  /// person turned it off in the store's settings), null where the store
+  /// does not tell.
+  Future<bool?> canWrite();
+
   /// Saves the readings, oldest first. Saving the same reading again must
   /// not make a second sample where the store can prevent it.
   Future<void> write(List<GlucoseReading> readings);

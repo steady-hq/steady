@@ -72,12 +72,19 @@ final class SetupCredentials extends SetupStep {
     required super.title,
     super.body,
     required this.fields,
-    this.actionLabel = 'Sign in',
+    this.actionLabel = 'Sign In',
     this.errorText,
+    this.helpTitle,
+    this.helpSteps = const [],
   });
 
   final List<SetupField> fields;
   final String actionLabel;
+
+  /// A heading under the fields for people who have no account yet, with
+  /// [helpSteps] numbered under it; null for none.
+  final String? helpTitle;
+  final List<String> helpSteps;
 
   /// Why the previous attempt was not accepted, if there was one.
   final String? errorText;

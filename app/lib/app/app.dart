@@ -35,6 +35,29 @@ class _SteadyAppState extends State<SteadyApp> with WidgetsBindingObserver {
     settings: deps.settings,
     log: deps.log,
   );
+
+  /// "Choose in Apple Health": the first time one sheet for everything
+  /// Steady reads, then the system settings.
+  late final HealthChoiceCubit healthChoice = HealthChoiceCubit(
+    sources: sources,
+    available: deps.healthStoreName != null,
+    reads: <HealthRead>[
+      if (deps.stepsImporter case final i?)
+        (store: deps.stepsImport, enable: i.enable),
+      if (deps.workoutImporter case final i?)
+        (store: deps.workoutImport, enable: i.enable),
+      if (deps.sleepImporter case final i?)
+        (store: deps.sleepImport, enable: i.enable),
+    ],
+    askAll: deps.askHealthReads,
+    openSettings: switch (deps.healthAccessUrl) {
+      null => null,
+      final url => () async {
+        await deps.openUrl(url);
+      },
+    },
+    log: deps.log,
+  );
   GoRouter? _router;
 
   @override
@@ -50,6 +73,9 @@ class _SteadyAppState extends State<SteadyApp> with WidgetsBindingObserver {
     switch (state) {
       case AppLifecycleState.resumed:
         deps.refresh();
+        // Access may have changed in the system settings meanwhile.
+        unawaited(deps.export.checkAccess());
+        unawaited(deps.arrivals.refresh());
         unawaited(deps.rating.opened());
       case AppLifecycleState.paused || AppLifecycleState.hidden:
         deps.rating.closed();
@@ -65,6 +91,7 @@ class _SteadyAppState extends State<SteadyApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _router?.dispose();
     settings.close();
+    healthChoice.close();
     sources.close();
     deps.dispose();
     super.dispose();
@@ -96,6 +123,10 @@ class _SteadyAppState extends State<SteadyApp> with WidgetsBindingObserver {
         providers: [
           BlocProvider.value(value: settings),
           BlocProvider.value(value: sources),
+          BlocProvider.value(value: healthChoice),
+          BlocProvider.value(value: deps.arrivals),
+          BlocProvider.value(value: deps.newest),
+          BlocProvider.value(value: deps.export),
         ],
         child: BlocBuilder<SettingsCubit, SettingsState>(
           buildWhen: (a, b) => a.loaded != b.loaded,

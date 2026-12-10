@@ -48,6 +48,7 @@ class AppDependencies {
     required this.logs,
     required this.activity,
     required this.syncState,
+    this.healthGlucose,
     ContentRepository? content,
     this.contentUpdater,
     ReadProgressStore? reads,
@@ -60,6 +61,7 @@ class AppDependencies {
     this.exportTarget,
     WorkoutImportStore? glucoseExport,
     this.healthAccessUrl,
+    this.askHealthReads,
     UrlOpener? openUrl,
     PageOpener? openPage,
     DiagnosticsLog? log,
@@ -199,6 +201,7 @@ class AppDependencies {
       logs: storage.logs,
       activity: storage.activity,
       syncState: storage.syncState,
+      healthGlucose: health,
       content: content,
       contentUpdater: content == null
           ? null
@@ -219,6 +222,7 @@ class AppDependencies {
       healthAccessUrl: !kIsWeb && Platform.isIOS
           ? Uri.parse('app-settings:')
           : null,
+      askHealthReads: health?.gateway.requestReadAccess,
       log: log,
       // The installed app's own version and build, e.g. "26.12.1
       // (2612022045)": the release pipeline sets them (app_version.dart).
@@ -292,6 +296,11 @@ class AppDependencies {
   final ActivityRepository activity;
   final SyncStateStore syncState;
 
+  /// Glucose from Apple Health or Health Connect, synced as the secondary
+  /// source whenever it is connected (see [ActiveSourceSync]); null where
+  /// the phone has no health store.
+  final GlucoseSource? healthGlucose;
+
   /// The Learn reads: bundled, or newer signed ones from the site.
   final ContentRepository content;
 
@@ -347,6 +356,44 @@ class AppDependencies {
   /// Opens the system page where health access is changed; null where
   /// there is none.
   final Uri? healthAccessUrl;
+
+  /// Shows the health store's one sheet for glucose, sleep, workouts and
+  /// steps ("Choose in Apple Health" the first time); null where there is
+  /// no such sheet.
+  final Future<bool> Function()? askHealthReads;
+
+  /// The health store's name ("Apple Health", "Health Connect"), or null
+  /// where the phone has none: the From Apple Health group is hidden then.
+  String? get healthStoreName =>
+      catalog.byId(SourceId.health)?.name ??
+      exportTarget?.name ??
+      workouts?.name ??
+      sleep?.name ??
+      steps?.name;
+
+  /// What has arrived from the health store, for Settings and Insights.
+  late final HealthArrivalsCubit arrivals = HealthArrivalsCubit(
+    readings: readings,
+    activity: activity,
+    logs: logs,
+    settings: settings,
+    clock: clock,
+  );
+
+  /// The primary's newest reading, for "LibreLinkUp · 2 min ago".
+  late final NewestReadingCubit newest = NewestReadingCubit(
+    readings: readings,
+    settings: settings,
+    clock: clock,
+    tick: uiTick,
+  );
+
+  /// The "Save to Apple Health" switch, in Settings and after a source
+  /// connects.
+  late final GlucoseExportCubit export = GlucoseExportCubit(
+    exporter: glucoseExporter,
+    store: glucoseExport,
+  );
 
   /// Opens a web link outside the app. Tests pass a recorder.
   final UrlOpener openUrl;
@@ -451,7 +498,7 @@ class AppDependencies {
   );
 
   /// What a background wake-up does for the widgets: one sync of the
-  /// active source, then a new snapshot.
+  /// primary source and of Apple Health glucose, then a new snapshot.
   late final WidgetRefresh widgetRefresh = WidgetRefresh(
     catalog: catalog,
     settings: settings,
@@ -459,6 +506,7 @@ class AppDependencies {
     syncState: syncState,
     clock: clock,
     feed: glanceFeed,
+    secondary: healthGlucose,
     log: log,
   );
 
@@ -482,9 +530,28 @@ class AppDependencies {
     readings: readings,
     syncState: syncState,
     clock: clock,
+    secondary: healthGlucose,
     log: log,
     every: syncEvery,
   );
+
+  /// Keeps a year of readings on the phone: prunes at start and at most
+  /// once a day after.
+  late final GlucoseRetention retention = GlucoseRetention(
+    readings: readings,
+    clock: clock,
+  );
+
+  /// Prunes readings older than [glucoseRetention] when due; what was
+  /// deleted or went wrong goes to the log.
+  Future<void> pruneReadings() async {
+    try {
+      final n = await retention.run();
+      if (n != null && n > 0) log.add('storage', 'pruned $n old readings');
+    } on Object catch (e) {
+      log.add('storage', 'prune failed: $e');
+    }
+  }
 
   /// Adds finished workouts to the log as activity, when turned on in
   /// Settings. Null where the phone has no health store.
@@ -555,6 +622,7 @@ class AppDependencies {
       (_) => unawaited(exportGlucose()),
     );
     unawaited(exportGlucose());
+    unawaited(pruneReadings());
     unawaited(importWorkouts());
     unawaited(importSleep());
     unawaited(importSteps());
@@ -566,6 +634,7 @@ class AppDependencies {
   Future<void> refresh() async {
     unawaited(liveActivity.resumed());
     unawaited(updateContent());
+    unawaited(pruneReadings());
     await Future.wait([
       _sync.refresh(),
       importWorkouts(),
@@ -658,12 +727,19 @@ class AppDependencies {
   }
 
   Future<void> dispose() async {
+    // Started first, so their timers stop with the widget tree.
+    final closing = Future.wait([
+      arrivals.close(),
+      newest.close(),
+      export.close(),
+    ]);
     await _sync.stop();
     await liveActivity.stop();
     await glanceFeed.stop();
     await _exportChanges?.cancel();
     await glucoseExporter?.stop();
     await rating.dispose();
+    await closing;
     await onDispose?.call();
   }
 }
@@ -698,15 +774,7 @@ List<SourceOption> _productionSources(
   HealthGlucoseSource? health,
   LibreLinkUpSource? libreLinkUp,
 ) => [
-  if (health != null)
-    SourceOption(
-      source: health,
-      name: health.gateway.platform.label,
-      description:
-          'Reads the glucose your sensor app saves to '
-          '${health.gateway.platform.label}.',
-      tag: 'Recommended',
-    ),
+  if (health != null) healthOption(health),
   if (libreLinkUp != null) libreLinkUpOption(libreLinkUp),
   _demoOption(
     DemoGlucoseSource(
@@ -791,6 +859,17 @@ String describeFlags(FeatureFlags flags) {
   ];
   return '${flags.profile.name} build: ${parts.join(', ')}';
 }
+
+/// How Apple Health or Health Connect is offered in onboarding's source
+/// list. After onboarding it is connected on its own, next to any primary.
+SourceOption healthOption(HealthGlucoseSource source) => SourceOption(
+  source: source,
+  name: source.gateway.platform.label,
+  description:
+      'Reads the glucose your sensor app saves to '
+      '${source.gateway.platform.label}.',
+  tag: 'Recommended',
+);
 
 /// How LibreLinkUp is offered in the source list.
 SourceOption libreLinkUpOption(LibreLinkUpSource source) => SourceOption(

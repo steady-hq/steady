@@ -1,4 +1,5 @@
 import 'package:source_demo/source_demo.dart';
+import 'package:source_health/source_health.dart';
 import 'package:steady/app/content.dart';
 import 'package:steady/app/dependencies.dart';
 import 'package:steady_core/steady_core.dart';
@@ -14,7 +15,9 @@ final e2eNow = DateTime(2026, 11, 30, 9, 41);
 /// deterministic and need no network, Health permissions or sensor.
 ///
 /// [settings] is where the run starts: a fresh install by default. Pass a
-/// [clock] to move time forward during a flow.
+/// [clock] to move time forward during a flow. With [health] the phone
+/// has a health store: its glucose source, and workouts, sleep, steps and
+/// saving through the same gateway unless given.
 AppDependencies e2eDependencies({
   DateTime? now,
   AppSettings settings = const AppSettings(),
@@ -30,7 +33,9 @@ AppDependencies e2eDependencies({
   WorkoutSource? workouts,
   WorkoutImportStore? workoutImport,
   SleepSource? sleep,
+  WorkoutImportStore? sleepImport,
   StepsSource? steps,
+  WorkoutImportStore? stepsImport,
   GlucoseExportTarget? exportTarget,
   WorkoutImportStore? glucoseExport,
   Uri? healthAccessUrl,
@@ -41,6 +46,8 @@ AppDependencies e2eDependencies({
   FeatureFlagStore? flagStore,
   RatingStore? ratingStore,
   ReviewAsker? reviewAsker,
+  HealthGlucoseSource? health,
+  Duration? uiTick,
 }) {
   final fake = clock ?? FakeClock(now ?? e2eNow);
   final demo = DemoGlucoseSource(
@@ -60,8 +67,11 @@ AppDependencies e2eDependencies({
         description: 'A simulated curve to explore the app without a sensor.',
         tag: 'Demo',
       ),
+      if (health != null) healthOption(health),
       ...extraSources,
     ]),
+    healthGlucose: health,
+    askHealthReads: health?.gateway.requestReadAccess,
     settings: InMemorySettingsStore(settings),
     readings: InMemoryGlucoseRepository(),
     logs: InMemoryLogRepository(entries: logs),
@@ -74,17 +84,29 @@ AppDependencies e2eDependencies({
     openUrl: openUrl,
     // The site's pages open in a sheet in the app; flows record the link.
     openPage: (_, url) async => openUrl?.call(url),
-    workouts: workouts,
+    workouts:
+        workouts ??
+        (health == null ? null : HealthWorkoutSource(gateway: health.gateway)),
     workoutImport: workoutImport,
-    sleep: sleep,
-    steps: steps,
-    exportTarget: exportTarget,
+    sleepImport: sleepImport,
+    stepsImport: stepsImport,
+    sleep:
+        sleep ??
+        (health == null ? null : HealthSleepSource(gateway: health.gateway)),
+    steps:
+        steps ??
+        (health == null ? null : HealthStepsSource(gateway: health.gateway)),
+    exportTarget:
+        exportTarget ??
+        (health == null
+            ? null
+            : HealthGlucoseExportTarget(gateway: health.gateway)),
     glucoseExport: glucoseExport,
     healthAccessUrl: healthAccessUrl,
     licenses: licenses ?? () async => sampleLicenseNotices,
     reportSharer: sharer ?? RecordingSharer(),
     supportMailer: mailer ?? RecordingMailer(),
-    uiTick: null,
+    uiTick: uiTick,
     glance: glance ?? const NoopGlancePublisher(),
     liveActivityHost: liveActivity ?? const NoLiveActivityHost(),
     flags: flags,

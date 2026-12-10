@@ -1,3 +1,4 @@
+import 'package:source_health/source_health.dart';
 import 'package:steady/app/content.dart';
 import 'package:steady/app/dependencies.dart';
 import 'package:steady_core/steady_core.dart';
@@ -33,6 +34,9 @@ AppDependencies fakeDependencies({
   FeatureFlagStore? flagStore,
   RatingStore? ratingStore,
   ReviewAsker? reviewAsker,
+  HealthGlucoseSource? health,
+  WorkoutImportStore? sleepImport,
+  WorkoutImportStore? stepsImport,
 }) => e2eDependencies(
   settings: settings,
   now: now,
@@ -56,6 +60,9 @@ AppDependencies fakeDependencies({
   flagStore: flagStore,
   ratingStore: ratingStore,
   reviewAsker: reviewAsker,
+  health: health,
+  sleepImport: sleepImport,
+  stepsImport: stepsImport,
 );
 
 /// Settings of someone past onboarding with sample data connected.

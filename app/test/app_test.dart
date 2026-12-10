@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:steady_core/steady_core.dart';
 import 'package:steady_data/steady_data.dart';
 import 'package:steady_features/steady_features.dart';
+import 'package:steady_ui/steady_ui.dart' show PrimaryButton;
 import 'package:steady/app/dependencies.dart';
 import 'package:steady/app/links.dart';
 import 'package:steady/app/routes.dart';
@@ -190,6 +191,24 @@ void main() {
       ),
     );
     expect(email.obscureText, isFalse);
+    // Sign In waits for both fields.
+    expect(
+      tester
+          .widget<PrimaryButton>(find.byKey(const Key('setup.action')))
+          .onPressed,
+      isNull,
+    );
+    await tester.enterText(
+      find.byKey(const Key('setup.field.password')),
+      'secret',
+    );
+    await tester.pump();
+    expect(
+      tester
+          .widget<PrimaryButton>(find.byKey(const Key('setup.action')))
+          .onPressed,
+      isNotNull,
+    );
     await tester.tapKey('setup.action');
     expect(find.text('Could not sign in'), findsOneWidget);
     expect(
@@ -211,18 +230,19 @@ void main() {
   });
 
   testWidgets('cancel leaves setup without connecting', (tester) async {
-    final deps = fakeDependencies(settings: onboarded);
+    final deps = fakeDependencies(
+      settings: onboarded.copyWith(activeSource: () => null),
+    );
     await tester.pumpSteadyApp(dependencies: deps);
     await tester.tapKey('tab.settings');
     await tester.tapKey('settings.source');
-    await tester.tapKey('sources.disconnect');
-    expect((await deps.settings.read()).activeSource, isNull);
+    expect(find.text('Connect Sample data'), findsOneWidget);
     await tester.tapKey('source.demo');
     await tester.tapKey('setup.cancel');
     expect(find.text('Glucose source'), findsOneWidget);
     expect((await deps.settings.read()).activeSource, isNull);
     await tester.tapKey('page.back');
-    expect(find.text('No source connected'), findsOneWidget);
+    expect(find.text('Not connected'), findsOneWidget);
     await tester.unmountApp();
   });
 

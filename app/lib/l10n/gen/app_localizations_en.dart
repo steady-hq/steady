@@ -143,19 +143,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourcesScreenTitle => 'Glucose source';
 
   @override
-  String get sourcesFooter =>
-      'One source is active at a time. Switching keeps the readings you already have.';
-
-  @override
-  String get sourcesInUse => 'In use';
-
-  @override
-  String get sourcesUse => 'Use this source';
-
-  @override
-  String get sourcesDisconnect => 'Disconnect';
-
-  @override
   String get setupDoneAction => 'Done';
 
   @override
@@ -220,15 +207,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTargetRange => 'Target range';
-
-  @override
-  String get settingsSourceHeader => 'Source';
-
-  @override
-  String get settingsNoSource => 'No source connected';
-
-  @override
-  String get settingsChooseSource => 'Choose a source';
 
   @override
   String get settingsLearnHeader => 'Reads';

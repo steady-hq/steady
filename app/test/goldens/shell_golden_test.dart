@@ -159,22 +159,6 @@ void main() {
       });
     }
 
-    testWidgets('settings with workout import on', (tester) async {
-      await usePhoneSurface(tester);
-      await tester.pumpSteadyApp(
-        dependencies: fakeDependencies(
-          settings: onboarded,
-          workouts: FakeWorkoutSource(),
-          workoutImport: InMemoryWorkoutImportStore(
-            WorkoutImportState(enabled: true),
-          ),
-        ),
-      );
-      await tester.tapKey('tab.settings');
-      await shot(tester, 'settings_workouts');
-      await tester.unmountApp();
-    });
-
     testWidgets('test build: feature flags', (tester) async {
       await useTallSurface(tester);
       final store = KeyValueFeatureFlagStore(InMemorySecretStore());
@@ -220,51 +204,6 @@ void main() {
       );
       await tester.tapKey('tab.settings');
       await shot(tester, 'settings_live_activity');
-      await tester.unmountApp();
-    });
-
-    testWidgets('settings: saving glucose to Apple Health', (tester) async {
-      await useTallSurface(tester);
-      await tester.pumpSteadyApp(
-        dependencies: fakeDependencies(
-          settings: onboarded.copyWith(activeSource: () => SourceId.libre3Ble),
-          extraSources: [
-            SourceOption(
-              source: FakeGlucoseSource(id: SourceId.libre3Ble),
-              name: 'Sensor',
-              description: 'Direct connection, as a test stand-in.',
-            ),
-          ],
-          steps: FakeStepsSource(),
-          exportTarget: FakeGlucoseExportTarget(),
-          glucoseExport: InMemoryWorkoutImportStore(
-            WorkoutImportState(enabled: true),
-          ),
-          healthAccessUrl: Uri.parse('app-settings:'),
-        ),
-      );
-      await tester.tapKey('tab.settings');
-      await shot(tester, 'settings_save_to_health');
-      await tester.unmountApp();
-    });
-
-    testWidgets('settings: data sources with steps, sleep and health '
-        'access', (tester) async {
-      await useTallSurface(tester);
-      await tester.pumpSteadyApp(
-        dependencies: fakeDependencies(
-          settings: onboarded,
-          workouts: FakeWorkoutSource(),
-          sleep: FakeSleepSource(),
-          steps: FakeStepsSource(),
-          healthAccessUrl: Uri.parse('app-settings:'),
-          workoutImport: InMemoryWorkoutImportStore(
-            WorkoutImportState(enabled: true),
-          ),
-        ),
-      );
-      await tester.tapKey('tab.settings');
-      await shot(tester, 'settings_data_sources');
       await tester.unmountApp();
     });
 

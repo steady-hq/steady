@@ -1,11 +1,14 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:steady_features/steady_features.dart';
 import 'package:steady_ui/steady_ui.dart';
 
 import '../../app/dependencies.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../app/routes.dart';
 import '../shell/page.dart';
+import '../sources/rows.dart';
 import '../learn/read_suggestion.dart';
 import 'metric_info_sheet.dart';
 import 'share_sheet.dart';
@@ -324,9 +327,51 @@ class InsightsTab extends StatelessWidget {
         triggers: view.readTriggers,
         padding: EdgeInsets.only(top: t.space.m),
       ),
+      const _WhereFrom(),
       SizedBox(height: t.space.l),
       Disclaimer('${view.basis} ${view.footer}'),
     ];
+  }
+}
+
+/// "Where this comes from": the glucose source (and Apple Health when it
+/// brought older history), the activity kinds that came from Apple
+/// Health, and a way to Settings, where sources are chosen.
+class _WhereFrom extends StatelessWidget {
+  const _WhereFrom();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.steady;
+    final where = insightsSources(
+      sources: context.watch<SourcesCubit>().state,
+      arrivals: context.watch<HealthArrivalsCubit>().state,
+      store: AppScope.of(context).healthStoreName,
+    );
+    return Padding(
+      padding: EdgeInsets.only(top: t.space.s),
+      child: GroupedSection(
+        key: const Key('insights.sources'),
+        header: DataSourcesCopy.whereHeader,
+        footer: DataSourcesCopy.workedOut,
+        children: [
+          if (where.glucose case final glucose?)
+            ValueRow(
+              title: DataSourcesCopy.glucose,
+              subtitle: where.olderFrom,
+              value: glucose,
+            ),
+          if (where.activity case final activity?)
+            ValueRow(title: activity.kinds, value: activity.store),
+          GroupedRow(
+            key: const Key('insights.sources.link'),
+            title: DataSourcesCopy.link,
+            trailing: const GroupedChevron(),
+            onTap: () => context.go(Routes.settings),
+          ),
+        ],
+      ),
+    );
   }
 }
 

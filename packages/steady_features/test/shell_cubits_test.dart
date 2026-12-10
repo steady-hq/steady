@@ -294,6 +294,91 @@ void main() {
     });
   });
 
+  group('SourcesCubit primary and secondary', () {
+    FakeGlucoseSource llu() => FakeGlucoseSource(id: SourceId.libreLinkUp);
+    FakeGlucoseSource health() => FakeGlucoseSource(
+      id: SourceId.health,
+      status: const SourceStatus.needsSetup(),
+    );
+
+    test('turns the primary off and on, keeping its sign-in', () async {
+      final a = llu(), h = health();
+      final store = InMemorySettingsStore(
+        const AppSettings(activeSource: SourceId.libreLinkUp),
+      );
+      final c = SourcesCubit(catalog: _catalog(a, h), settings: store);
+      await _flush();
+      expect(c.state.primary, SourceId.libreLinkUp);
+      expect(c.state.primaryOn, isTrue);
+      expect(c.state.primaryRow?.status, const SourceStatus.connected());
+      expect(c.state.secondary, SourceId.health);
+      expect(c.state.secondaryRow?.state, SourceState.needsSetup);
+
+      await c.setPrimaryOn(false);
+      await _flush();
+      expect(c.state.primaryOn, isFalse);
+      expect(c.state.primary, SourceId.libreLinkUp);
+      expect(a.disconnectCalls, 0);
+      final saved = await store.read();
+      expect(saved.activeSource, SourceId.libreLinkUp);
+      expect(saved.activeSourceOn, isFalse);
+
+      await c.setPrimaryOn(true);
+      await _flush();
+      expect(c.state.primaryOn, isTrue);
+      expect((await store.read()).activeSourceOn, isTrue);
+      await c.close();
+    });
+
+    test('choosing a source turns it on; signing out forgets it', () async {
+      final a = llu(), h = health();
+      final store = InMemorySettingsStore(
+        const AppSettings(
+          activeSource: SourceId.libreLinkUp,
+          activeSourceOn: false,
+        ),
+      );
+      final c = SourcesCubit(catalog: _catalog(a, h), settings: store);
+      await c.activate(SourceId.libreLinkUp);
+      expect((await store.read()).activeSourceOn, isTrue);
+
+      await c.setPrimaryOn(false);
+      await c.disconnect(SourceId.libreLinkUp);
+      await _flush();
+      expect(a.disconnectCalls, 1);
+      expect(c.state.primary, isNull);
+      expect(c.state.primaryOn, isTrue);
+      expect(c.state.primaryRow, isNull);
+      await c.close();
+    });
+
+    test('the health store is never the primary', () async {
+      final h = health()..setStatus(const SourceStatus.connected());
+      final store = InMemorySettingsStore(
+        const AppSettings(activeSource: SourceId.health),
+      );
+      final c = SourcesCubit(catalog: _catalog(llu(), h), settings: store);
+      await _flush();
+      expect(c.state.active, SourceId.health);
+      expect(c.state.primary, isNull);
+      expect(c.state.secondaryRow?.state, SourceState.connected);
+      await c.setPrimaryOn(false);
+      expect((await store.read()).activeSourceOn, isTrue, reason: 'no-op');
+      await c.close();
+    });
+
+    test('without a health store there is no secondary', () async {
+      final c = SourcesCubit(
+        catalog: _catalog(llu()),
+        settings: InMemorySettingsStore(),
+      );
+      await _flush();
+      expect(c.state.secondary, isNull);
+      expect(c.state.secondaryRow, isNull);
+      await c.close();
+    });
+  });
+
   group('ActiveSourceSync', () {
     test(
       'syncs the active source once connected and follows switches',
@@ -358,6 +443,121 @@ void main() {
         final aCalls = a.fetchCalls.length;
         await sync.refresh();
         expect(a.fetchCalls.length, aCalls);
+        await sync.stop();
+      },
+    );
+
+    test('syncs the health store alongside the primary, each with its own '
+        'cursor, and keeps it with no primary', () async {
+      GlucoseReading r(int minutes, SourceId source) => GlucoseReading(
+        time: _t0.subtract(Duration(minutes: minutes)),
+        mgdl: 100 + minutes.toDouble(),
+        source: source,
+      );
+      final llu = FakeGlucoseSource(
+        id: SourceId.libreLinkUp,
+        readings: [r(10, SourceId.libreLinkUp)],
+      );
+      final health = FakeGlucoseSource(
+        id: SourceId.health,
+        capabilities: const SourceCapabilities(live: false),
+        status: const SourceStatus.needsSetup(),
+        readings: [r(10, SourceId.health), r(60 * 24 * 3, SourceId.health)],
+      );
+      final repo = InMemoryGlucoseRepository();
+      final store = InMemorySettingsStore(
+        const AppSettings(activeSource: SourceId.libreLinkUp),
+      );
+      final syncState = InMemorySyncStateStore();
+      final sync = ActiveSourceSync(
+        catalog: _catalog(llu, health),
+        settings: store,
+        readings: repo,
+        syncState: syncState,
+        clock: () => _t0,
+        secondary: health,
+        every: null,
+      )..start();
+      await _flush();
+      await sync.idle;
+      expect(llu.fetchCalls, isNotEmpty);
+      expect(health.fetchCalls, isEmpty, reason: 'not connected yet');
+
+      health.setStatus(const SourceStatus.connected());
+      await _flush();
+      await sync.idle;
+      expect(health.fetchCalls, isNotEmpty);
+      expect(
+        (await syncState.read(SourceId.health))?.cursor,
+        r(10, SourceId.health).time,
+      );
+      expect((await syncState.read(SourceId.libreLinkUp))?.cursor, isNotNull);
+      // The primary wins where both have a reading; health fills the rest.
+      final shown = await repo.range(
+        _t0.subtract(const Duration(days: 4)),
+        _t0,
+      );
+      expect(shown.readings.map((x) => x.source), [
+        SourceId.health,
+        SourceId.libreLinkUp,
+      ]);
+
+      // Turned off: the primary stops, the health store goes on.
+      await store.write(
+        const AppSettings(
+          activeSource: SourceId.libreLinkUp,
+          activeSourceOn: false,
+        ),
+      );
+      await _flush();
+      await sync.idle;
+      final lluCalls = llu.fetchCalls.length;
+      final healthCalls = health.fetchCalls.length;
+      await sync.refresh();
+      expect(llu.fetchCalls.length, lluCalls);
+      expect(health.fetchCalls.length, greaterThan(healthCalls));
+
+      // On again: the primary syncs once more.
+      await store.write(const AppSettings(activeSource: SourceId.libreLinkUp));
+      await _flush();
+      await sync.idle;
+      expect(llu.fetchCalls.length, greaterThan(lluCalls));
+
+      // No primary at all: the health store still syncs.
+      await store.write(const AppSettings());
+      await _flush();
+      await sync.idle;
+      final before = health.fetchCalls.length;
+      await sync.refresh();
+      expect(health.fetchCalls.length, greaterThan(before));
+      await sync.stop();
+    });
+
+    test(
+      'the health store as the active source syncs once, as secondary',
+      () async {
+        final health = FakeGlucoseSource(
+          id: SourceId.health,
+          capabilities: const SourceCapabilities(live: false),
+        );
+        final sync = ActiveSourceSync(
+          catalog: _catalog(health),
+          settings: InMemorySettingsStore(
+            const AppSettings(activeSource: SourceId.health),
+          ),
+          readings: InMemoryGlucoseRepository(),
+          syncState: InMemorySyncStateStore(),
+          clock: () => _t0,
+          secondary: health,
+          every: null,
+        )..start();
+        await _flush();
+        await sync.idle;
+        // One sync reaches up to now once, however many pieces it takes.
+        int syncs() => health.fetchCalls.where((c) => c.$2.isAfter(_t0)).length;
+        expect(syncs(), 1);
+        await sync.refresh();
+        expect(syncs(), 2);
         await sync.stop();
       },
     );

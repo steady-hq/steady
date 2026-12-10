@@ -74,9 +74,4 @@ void main() {
     expect(cubit.state.footer, StepsImportCopy.failed('Apple Health'));
     await cubit.close();
   });
-
-  test('the section footer names the store and how to change access', () {
-    expect(DataSourcesCopy.footer('Apple Health'), contains('Apple Health'));
-    expect(DataSourcesCopy.manageAccess('Apple Health'), 'Apple Health access');
-  });
 }

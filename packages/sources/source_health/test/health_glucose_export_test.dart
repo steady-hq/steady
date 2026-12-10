@@ -32,6 +32,14 @@ void main() {
     expect(await target.requestAccess(), isFalse);
   });
 
+  test('says whether the store lets Steady save', () async {
+    expect(await target.canWrite(), isNull, reason: 'store does not tell');
+    await target.requestAccess();
+    expect(await target.canWrite(), isTrue);
+    gateway.writeAccess = false;
+    expect(await target.canWrite(), isFalse);
+  });
+
   test('others samples leave out what Steady saved', () async {
     gateway.addSeries(start: at(0), count: 3);
     await target.write([reading(15), reading(20)]);
@@ -53,7 +61,7 @@ void main() {
     expect(gateway.glucose.single.value, 101);
   });
 
-  test('the Health source never reads back exported readings', () async {
+  test('the Health source reads back saved readings as health', () async {
     gateway.addSeries(start: at(0), count: 2);
     await target.write([reading(30), reading(35)]);
     final source = HealthGlucoseSource(
@@ -63,7 +71,10 @@ void main() {
     );
     await source.restore();
     final got = await source.fetch(at(0), at(40));
-    expect(got.map((r) => r.time), [at(0), at(5)]);
+    expect(got.map((r) => r.time), [at(0), at(5), at(30), at(35)]);
+    expect(got.map((r) => r.source).toSet(), {SourceId.health});
+    // Saving still takes them for Steady's own, not another app's.
+    expect(await target.othersSamples(at(0), at(40)), [at(0), at(5)]);
   });
 
   test('save failures reach the caller', () async {

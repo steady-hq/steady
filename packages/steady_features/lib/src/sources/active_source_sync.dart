@@ -5,9 +5,18 @@ import 'package:steady_core/steady_core.dart';
 import 'source_catalog.dart';
 import 'sources_cubit.dart';
 
-/// Runs a [GlucoseSync] for whichever source is active. Switching sources
-/// stops the old sync and starts one for the new source; a source that
-/// becomes connected (after setup or a permission grant) syncs at once.
+/// Runs a [GlucoseSync] for the primary source and one for the
+/// [secondary] (Apple Health or Health Connect glucose).
+///
+/// The primary is the active source in the settings while it is on.
+/// Switching sources stops the old sync and starts one for the new
+/// source; turning the source off stops it. The secondary syncs whenever
+/// it is connected, alongside a primary or with none. Each source keeps
+/// its own sync cursor, and their readings meet in the repository, where
+/// [GlucoseSeries.resolve] keeps the primary wherever both have one.
+///
+/// A source that becomes connected (after setup or a permission grant)
+/// syncs at once.
 final class ActiveSourceSync {
   ActiveSourceSync({
     required this.catalog,
@@ -15,6 +24,7 @@ final class ActiveSourceSync {
     required this.readings,
     required this.syncState,
     required this.clock,
+    this.secondary,
     this.log,
     this.every = const Duration(minutes: 5),
   });
@@ -24,59 +34,68 @@ final class ActiveSourceSync {
   final GlucoseRepository readings;
   final SyncStateStore syncState;
   final Clock clock;
+
+  /// The health store's glucose source, or null where there is none. When
+  /// the active source is this one ("Apple Health as the source", from
+  /// before it became secondary), there is no primary.
+  final GlucoseSource? secondary;
   final DiagnosticsSink? log;
 
   /// How often to sync while running, or null for only on demand.
   final Duration? every;
 
   StreamSubscription<AppSettings>? _settingsSub;
-  StreamSubscription<SourceStatus>? _statusSub;
-  GlucoseSync? _sync;
+  _Follower? _primary;
+  _Follower? _secondary;
   SourceId? _current;
-  bool _started = false;
-  Future<void> _pending = Future.value();
+  Future<void> _stopping = Future.value();
 
   /// Completes when the work triggered so far is done. For tests.
   Future<void> get idle async {
-    await _pending;
-    await _sync?.idle;
+    await _stopping;
+    await _primary?.idle;
+    await _secondary?.idle;
   }
 
   void start() {
-    _settingsSub ??= settings.watch().listen((s) => _follow(s.activeSource));
+    final health = secondary;
+    if (health != null) _secondary ??= _follow(health);
+    _settingsSub ??= settings.watch().listen((s) => _choose(primaryOf(s)));
   }
 
-  void _follow(SourceId? id) {
-    if (id == _current) return;
-    _current = id;
-    final old = _sync;
-    final oldStatus = _statusSub;
-    _sync = null;
-    _statusSub = null;
-    _started = false;
-    _pending = _pending.then((_) async {
-      await oldStatus?.cancel();
-      await old?.stop();
-    });
-    final source = catalog.byId(id)?.source;
-    if (source == null) return;
-    final sync = _sync = GlucoseSync(
+  /// The source to follow as primary for [s]: the active source while it
+  /// is on, unless it is the [secondary], which is followed anyway.
+  SourceId? primaryOf(AppSettings s) {
+    final active = s.activeSource;
+    if (active == null || !s.activeSourceOn) return null;
+    if (secondary != null && active == secondary!.id) return null;
+    return active;
+  }
+
+  _Follower _follow(GlucoseSource source) => _Follower(
+    source,
+    GlucoseSync(
       source: source,
       repository: readings,
       state: syncState,
       clock: clock,
-    );
-    _statusSub = source.status.listen((s) {
-      if (s.state != SourceState.connected || _sync != sync) return;
-      _pending = _pending.then((_) async {
-        if (_sync != sync) return;
-        final result = _started
-            ? await sync.syncNow()
-            : await sync.start(every: every);
-        _started = true;
-        _report(source.id, result);
-      });
-    });
+    ),
+    every,
+    _report,
+  )..listen();
+
+  void _choose(SourceId? id) {
+    if (id == _current) return;
+    _current = id;
+    final old = _primary;
+    _primary = null;
+    if (old != null) {
+      final stopped = old.stop();
+      _stopping = _stopping.then((_) => stopped);
+    }
+    final source = catalog.byId(id)?.source;
+    if (source == null) return;
+    _primary = _follow(source);
   }
 
   void _report(SourceId id, SyncResult r) {
@@ -88,23 +107,74 @@ final class ActiveSourceSync {
     );
   }
 
-  /// Syncs the active source now, e.g. on app resume.
-  Future<void> refresh() {
-    final sync = _sync, id = _current;
-    if (sync == null || id == null || !_started) return Future.value();
-    return _pending = _pending.then((_) async {
-      _report(id, await sync.syncNow());
-    });
+  /// Syncs the primary and the secondary now, e.g. on app resume.
+  Future<void> refresh() async {
+    await Future.wait([?_primary?.refresh(), ?_secondary?.refresh()]);
   }
 
   Future<void> stop() async {
-    final pending = [_settingsSub?.cancel(), _statusSub?.cancel()];
+    final sub = _settingsSub;
     _settingsSub = null;
-    _statusSub = null;
-    final sync = _sync;
-    _sync = null;
+    // Timers and live subscriptions end at once; awaits come after.
+    final stopped = [?_primary?.stop(), ?_secondary?.stop()];
+    _primary = null;
+    _secondary = null;
     _current = null;
-    await Future.wait(pending.nonNulls);
-    await sync?.stop();
+    await sub?.cancel();
+    await _stopping;
+    await Future.wait(stopped);
+  }
+}
+
+/// Follows one source: starts its sync when it is connected, and syncs
+/// again each time it connects anew.
+final class _Follower {
+  _Follower(this.source, this.sync, this.every, this.report);
+
+  final GlucoseSource source;
+  final GlucoseSync sync;
+  final Duration? every;
+  final void Function(SourceId id, SyncResult r) report;
+
+  StreamSubscription<SourceStatus>? _status;
+  var _started = false;
+  var _stopped = false;
+  Future<void> _pending = Future.value();
+
+  void listen() {
+    _status = source.status.listen((s) {
+      if (s.state != SourceState.connected || _stopped) return;
+      _pending = _pending.then((_) async {
+        if (_stopped) return;
+        final result = _started
+            ? await sync.syncNow()
+            : await sync.start(every: every);
+        _started = true;
+        report(source.id, result);
+      });
+    });
+  }
+
+  Future<void> refresh() {
+    if (!_started || _stopped) return _pending;
+    return _pending = _pending.then((_) async {
+      if (_stopped) return;
+      report(source.id, await sync.syncNow());
+    });
+  }
+
+  Future<void> get idle async {
+    await _pending;
+    await sync.idle;
+  }
+
+  /// Ends the sync's timer and live subscription at once, then waits for
+  /// work under way.
+  Future<void> stop() async {
+    _stopped = true;
+    final stopped = sync.stop();
+    await _status?.cancel();
+    await _pending;
+    await stopped;
   }
 }

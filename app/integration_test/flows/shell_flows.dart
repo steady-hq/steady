@@ -124,7 +124,7 @@ Future<void> connectDemoSource(WidgetTester tester) async {
   expect(find.text('Glucose source'), findsOneWidget);
   await tapKey(tester, 'page.back');
   expect(find.byKey(const Key('settings.source')), findsOneWidget);
-  expect(find.text('Sample data · Connected'), findsOneWidget);
+  expect(find.text('Sample data · 1 min ago'), findsOneWidget);
 
   await tapKey(tester, 'settings.diagnostics');
   expect(find.text('Diagnostics'), findsOneWidget);

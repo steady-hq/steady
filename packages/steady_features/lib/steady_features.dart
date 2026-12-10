@@ -31,6 +31,8 @@ export 'src/onboarding/onboarding_cubit.dart';
 export 'src/rating/rating_prompter.dart';
 export 'src/report/clinic_report.dart';
 export 'src/report/report_cubit.dart';
+export 'src/settings/data_sources.dart';
+export 'src/settings/health_arrivals.dart';
 export 'src/settings/open_source.dart';
 export 'src/settings/settings_cubit.dart';
 export 'src/settings/site_pages.dart';

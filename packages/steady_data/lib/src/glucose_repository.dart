@@ -252,6 +252,31 @@ final class SqlGlucoseRepository implements GlucoseRepository {
     return oldest == null ? null : decodeTime(oldest);
   }
 
+  @override
+  Future<int> deleteBefore(DateTime cutoff) async {
+    final cut = encodeTime(cutoff.toUtc());
+    final gone = await _db.transaction(() async {
+      final row = await _db
+          .customSelect(
+            'SELECT count(*) AS n, min(time) AS t FROM readings WHERE time < ?',
+            variables: [Variable(cut)],
+          )
+          .getSingle();
+      final n = row.read<int>('n');
+      if (n == 0) return null;
+      await _db.customStatement('DELETE FROM readings WHERE time < ?', [cut]);
+      // Every cached day before the cut, and the day the cut falls in
+      // (and its neighbour within the margin), no longer matches.
+      await _db.customStatement('DELETE FROM reading_levels WHERE day <= ?', [
+        _dayIndex(cutoff.toUtc().add(_margin)),
+      ]);
+      return (n, decodeTime(row.read<int>('t')));
+    });
+    if (gone == null) return 0;
+    _changes.add(TimeRange(gone.$2, cutoff.toUtc()));
+    return gone.$1;
+  }
+
   /// Closes the change stream. The database is closed by its owner.
   Future<void> close() => _changes.close();
 

@@ -55,6 +55,7 @@ export 'src/score/daily_score.dart';
 export 'src/series/glucose_series.dart';
 export 'src/sync/derived_updater.dart';
 export 'src/sync/glucose_export.dart';
+export 'src/sync/glucose_retention.dart';
 export 'src/sync/glucose_sync.dart';
 export 'src/sync/sleep_import.dart';
 export 'src/sync/workout_import.dart';

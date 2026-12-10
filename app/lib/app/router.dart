@@ -159,10 +159,13 @@ GoRoute _openSourcePackage(AppDependencies deps) => GoRoute(
   ),
 );
 
-Widget _setup(SourcesCubit sources, GoRouterState state) => BlocProvider(
-  create: (_) => sources.startSetup(SourceId(state.pathParameters['id']!)),
-  child: const SetupScreen(),
-);
+Widget _setup(SourcesCubit sources, GoRouterState state) {
+  final id = SourceId(state.pathParameters['id']!);
+  return BlocProvider(
+    create: (_) => sources.startSetup(id),
+    child: SetupScreen(sourceId: id),
+  );
+}
 
 /// The Settings tab and the screens pushed from it; the tab bar stays.
 StatefulShellBranch _settings(
@@ -178,33 +181,9 @@ StatefulShellBranch _settings(
           MultiBlocProvider(
             providers: [
               BlocProvider(
-                create: (_) => WorkoutImportCubit(
-                  importer: deps.workoutImporter,
-                  store: deps.workoutImport,
-                ),
-              ),
-              BlocProvider(
-                create: (_) => SleepImportCubit(
-                  importer: deps.sleepImporter,
-                  store: deps.sleepImport,
-                ),
-              ),
-              BlocProvider(
-                create: (_) => StepsImportCubit(
-                  importer: deps.stepsImporter,
-                  store: deps.stepsImport,
-                ),
-              ),
-              BlocProvider(
                 create: (_) => LiveActivityCubit(
                   settings: deps.settings,
                   host: deps.liveActivityHost,
-                ),
-              ),
-              BlocProvider(
-                create: (_) => GlucoseExportCubit(
-                  exporter: deps.glucoseExporter,
-                  store: deps.glucoseExport,
                 ),
               ),
             ],
@@ -263,10 +242,15 @@ StatefulShellBranch _settings(
           pageBuilder: (context, state) =>
               const CupertinoPage(child: SourcesScreen()),
           routes: [
+            // Over the whole app, tab bar included, like a sheet: it has
+            // its own Cancel.
             GoRoute(
               path: 'setup/:id',
-              pageBuilder: (context, state) =>
-                  CupertinoPage(child: _setup(sources, state)),
+              parentNavigatorKey: deps.navigatorKey,
+              pageBuilder: (context, state) => CupertinoPage(
+                fullscreenDialog: true,
+                child: _setup(sources, state),
+              ),
             ),
           ],
         ),

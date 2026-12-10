@@ -12,6 +12,7 @@ final class AppSettings {
     this.targetRange = TargetRange.standard,
     this.rangePreset = RangePreset.standard,
     this.activeSource,
+    this.activeSourceOn = true,
     this.disclaimerAccepted = false,
     this.onboardingComplete = false,
     this.chartHintSeen = false,
@@ -33,6 +34,18 @@ final class AppSettings {
 
   /// The one glucose source in use, or null before any is connected.
   final SourceId? activeSource;
+
+  /// The primary glucose source: [activeSource], unless that is the
+  /// health store, whose glucose is always secondary (it fills gaps and
+  /// brings older history, and is all there is with no primary).
+  SourceId? get primarySource =>
+      activeSource == SourceId.health ? null : activeSource;
+
+  /// Whether [activeSource] brings new readings. Off keeps it chosen and
+  /// signed in, but nothing is fetched from it and nothing of it is saved
+  /// to the health store ("Use LibreLinkUp" off). Choosing a source turns
+  /// it on again.
+  final bool activeSourceOn;
   final bool disclaimerAccepted;
   final bool onboardingComplete;
 
@@ -58,6 +71,7 @@ final class AppSettings {
     TargetRange? targetRange,
     RangePreset? rangePreset,
     SourceId? Function()? activeSource,
+    bool? activeSourceOn,
     bool? disclaimerAccepted,
     bool? onboardingComplete,
     bool? chartHintSeen,
@@ -69,6 +83,7 @@ final class AppSettings {
     targetRange: targetRange ?? this.targetRange,
     rangePreset: rangePreset ?? this.rangePreset,
     activeSource: activeSource != null ? activeSource() : this.activeSource,
+    activeSourceOn: activeSourceOn ?? this.activeSourceOn,
     disclaimerAccepted: disclaimerAccepted ?? this.disclaimerAccepted,
     onboardingComplete: onboardingComplete ?? this.onboardingComplete,
     chartHintSeen: chartHintSeen ?? this.chartHintSeen,
@@ -84,6 +99,7 @@ final class AppSettings {
       other.targetRange == targetRange &&
       other.rangePreset == rangePreset &&
       other.activeSource == activeSource &&
+      other.activeSourceOn == activeSourceOn &&
       other.disclaimerAccepted == disclaimerAccepted &&
       other.onboardingComplete == onboardingComplete &&
       other.chartHintSeen == chartHintSeen &&
@@ -97,6 +113,7 @@ final class AppSettings {
     targetRange,
     rangePreset,
     activeSource,
+    activeSourceOn,
     disclaimerAccepted,
     onboardingComplete,
     chartHintSeen,

@@ -61,7 +61,6 @@ void main() {
     final target = FakeGlucoseExportTarget(grant: false);
     await openSettings(tester, active: SourceId.libre3Ble, target: target);
     expect(find.text('Save to Apple Health'), findsOneWidget);
-    expect(find.text('Glucose from Sensor'), findsOneWidget);
 
     await tester.tapKey('settings.export');
     expect(target.accessRequests, 1);
@@ -79,7 +78,56 @@ void main() {
     target.grant = true;
     await tester.tapKey('settings.export');
     expect(target.saved, hasLength(6));
-    expect(find.text(GlucoseExportCopy.footer('Apple Health')), findsOneWidget);
+    expect(
+      find.textContaining('Steady keeps a year of readings'),
+      findsOneWidget,
+    );
+    await tester.unmountApp();
+  });
+
+  testWidgets('refused in Apple Health: the switch shows off and the footer '
+      'says where to allow saving', (tester) async {
+    final target = FakeGlucoseExportTarget()..writeAllowed = false;
+    await useTallSurface(tester);
+    await tester.pumpSteadyApp(
+      dependencies: fakeDependencies(
+        settings: onboarded.copyWith(activeSource: () => SourceId.libre3Ble),
+        extraSources: [sensor()],
+        exportTarget: target,
+        glucoseExport: InMemoryWorkoutImportStore(
+          WorkoutImportState(enabled: true),
+        ),
+      ),
+    );
+    await tester.tapKey('tab.settings');
+    expect(
+      tester
+          .widget<CupertinoSwitch>(find.byKey(const Key('settings.export')))
+          .value,
+      isFalse,
+    );
+    expect(
+      find.text(GlucoseExportCopy.declined('Apple Health')),
+      findsOneWidget,
+    );
+    await tester.unmountApp();
+  });
+
+  testWidgets('primary off: no save switch', (tester) async {
+    await useTallSurface(tester);
+    await tester.pumpSteadyApp(
+      dependencies: fakeDependencies(
+        settings: onboarded.copyWith(
+          activeSource: () => SourceId.libre3Ble,
+          activeSourceOn: false,
+        ),
+        extraSources: [sensor()],
+        exportTarget: FakeGlucoseExportTarget(),
+      ),
+    );
+    await tester.tapKey('tab.settings');
+    expect(find.byKey(const Key('settings.export')), findsNothing);
+    expect(find.text('Sensor · Off'), findsOneWidget);
     await tester.unmountApp();
   });
 }

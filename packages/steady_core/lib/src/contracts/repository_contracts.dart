@@ -128,6 +128,44 @@ void glucoseRepositoryContract({
       },
     );
 
+    test('deleteBefore drops older readings of every source', () async {
+      const day = Duration(days: 1);
+      await repo.upsert([
+        for (var h = 0; h < 72; h++)
+          GlucoseReading(
+            time: _t0.add(Duration(hours: h)),
+            mgdl: 100 + h.toDouble(),
+            source: h.isEven ? SourceId.health : SourceId.libreLinkUp,
+          ),
+      ]);
+      final from = DateTime.utc(2026, 3, 1), to = from.add(day * 4);
+      // Fill any cache of coarser levels first.
+      expect(
+        (await repo.range(from, to, resolution: Resolution.oneHour)).length,
+        72,
+      );
+      final events = <TimeRange>[];
+      final sub = repo.changes.listen(events.add);
+      final cutoff = _t0.add(const Duration(hours: 30));
+
+      expect(await repo.deleteBefore(cutoff), 30);
+      expect(await repo.earliestTime(), cutoff);
+      expect(await repo.raw(from, cutoff), isEmpty);
+      expect((await repo.raw(from, to)).length, 42);
+      final hourly = await repo.range(from, to, resolution: Resolution.oneHour);
+      expect(hourly.length, 42);
+      expect(hourly.first!.time.isBefore(cutoff), isFalse);
+      expect((await repo.range(from, to)).length, 42);
+      await pumpEventQueue();
+      expect(events, hasLength(1));
+      expect(events.single.contains(_t0), isTrue);
+
+      expect(await repo.deleteBefore(cutoff), 0, reason: 'nothing older');
+      await pumpEventQueue();
+      expect(events, hasLength(1));
+      await sub.cancel();
+    });
+
     test(
       'changes reports the span of what changed, and only real changes',
       () async {
@@ -401,6 +439,7 @@ void settingsStoreContract({
       unit: GlucoseUnit.mmol,
       targetRange: TargetRange(low: 72, high: 160),
       activeSource: SourceId.health,
+      activeSourceOn: false,
       disclaimerAccepted: true,
       onboardingComplete: true,
       liveActivity: true,

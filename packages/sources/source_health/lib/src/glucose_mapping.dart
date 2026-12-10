@@ -43,7 +43,7 @@ final class GlucoseMappingReport {
   /// Samples dropped because another sample had the same time.
   final int duplicates;
 
-  /// Samples Steady saved itself, never read back.
+  /// Kept samples that Steady saved itself, read back.
   final int own;
 
   /// Display name of each app that wrote a kept reading, with its count.
@@ -123,9 +123,14 @@ double? toMgdl(double value, HealthGlucoseUnit unit) {
 /// app's regular record, not minute values. Typed-in values are left out
 /// unless [includeUserEntered]. When two samples share a time (two apps,
 /// or one app writing twice) the one whose writer id, then sample id,
-/// sorts first wins, so the choice is the same for any window. Samples
-/// written by one of [ownWriters] (Steady's own exports) are left out, so
-/// Steady never reads back what it saved.
+/// sorts first wins, so the choice is the same for any window.
+///
+/// Samples written by one of [ownWriters] (Steady's own saves) are read
+/// back like any other, as [source], and counted in
+/// [GlucoseMappingReport.own]; another app's sample at the same time wins
+/// over them. They only show where Steady has nothing stored itself
+/// (after the retention cut or a reinstall): everywhere else the primary
+/// source outranks [SourceId.health] in [GlucoseSeries.resolve].
 GlucoseMapping mapGlucoseSamples(
   Iterable<HealthGlucoseSample> samples, {
   required DateTime from,
@@ -151,10 +156,6 @@ GlucoseMapping mapGlucoseSamples(
       outsideWindow++;
       continue;
     }
-    if (ownWriters.contains(s.sourceId)) {
-      own++;
-      continue;
-    }
     if (s.userEntered && !includeUserEntered) {
       userEntered++;
       continue;
@@ -172,7 +173,7 @@ GlucoseMapping mapGlucoseSamples(
     final existing = best[key];
     if (existing != null) {
       duplicates++;
-      if (_compare(existing.$1, s) <= 0) continue;
+      if (_compare(existing.$1, s, ownWriters) <= 0) continue;
     }
     best[key] = (s, mgdl);
   }
@@ -184,6 +185,7 @@ GlucoseMapping mapGlucoseSamples(
       GlucoseReading(time: best[k]!.$1.time, mgdl: best[k]!.$2, source: source),
   ];
   for (final k in keys) {
+    if (ownWriters.contains(best[k]!.$1.sourceId)) own++;
     final name = _writerName(best[k]!.$1);
     writers[name] = (writers[name] ?? 0) + 1;
   }
@@ -204,7 +206,13 @@ GlucoseMapping mapGlucoseSamples(
   );
 }
 
-int _compare(HealthGlucoseSample a, HealthGlucoseSample b) {
+int _compare(
+  HealthGlucoseSample a,
+  HealthGlucoseSample b,
+  Set<String> ownWriters,
+) {
+  final aOwn = ownWriters.contains(a.sourceId);
+  if (aOwn != ownWriters.contains(b.sourceId)) return aOwn ? 1 : -1;
   final bySource = a.sourceId.compareTo(b.sourceId);
   return bySource != 0 ? bySource : a.id.compareTo(b.id);
 }

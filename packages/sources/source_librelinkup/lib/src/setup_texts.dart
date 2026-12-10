@@ -12,11 +12,9 @@ abstract final class LluTexts {
       SetupCredentials(
         title: 'Sign in to LibreLinkUp',
         body:
-            'Use a LibreLinkUp account that follows your sensor. To set one '
-            'up, invite its email in your Libre app under Connected Apps, '
-            'then accept the invitation in the LibreLinkUp app. Steady keeps '
-            'the password in this phone’s secure storage and sends it only '
-            'to LibreLinkUp.',
+            'Use the LibreLinkUp account that follows your sensor. The '
+            'password stays in this phone’s secure storage and goes only to '
+            'LibreLinkUp.',
         fields: [
           SetupField(
             key: emailKey,
@@ -31,7 +29,17 @@ abstract final class LluTexts {
           ),
         ],
         errorText: errorText,
+        helpTitle: noAccountTitle,
+        helpSteps: noAccountSteps,
       );
+
+  /// Under the sign-in fields: how to get a follower account.
+  static const noAccountTitle = 'Don’t have a LibreLinkUp account yet?';
+  static const noAccountSteps = [
+    'In your Libre app, open Connected Apps, then LibreLinkUp.',
+    'Invite an email you can sign in with.',
+    'Accept the invitation in the LibreLinkUp app.',
+  ];
 
   static const missingFields = 'Enter the email and password.';
   static const wrongPassword =
