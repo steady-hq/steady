@@ -210,13 +210,57 @@ void main() {
 
   test('the status cubit shows progress and the test switch', () async {
     await wearFor(3);
-    final cubit = RatingStatusCubit(prompter.moments);
+    final cubit = RatingStatusCubit(prompter);
     await cubit.load();
-    expect(cubit.state!.activeDays, 3);
-    expect(RatingCopy.status(cubit.state!), '3 of 8 days, under 2 weeks');
+    expect(cubit.state!.standing.activeDays, 3);
+    expect(cubit.state!.last, isNull);
+    expect(
+      RatingCopy.status(cubit.state!.standing),
+      '3 of 8 days, under 2 weeks',
+    );
     await cubit.setForced(true);
-    expect(cubit.state!.qualified, isTrue);
-    expect(RatingCopy.status(cubit.state!), 'Regular (switch on)');
+    expect(cubit.state!.standing.qualified, isTrue);
+    expect(RatingCopy.status(cubit.state!.standing), 'Regular (switch on)');
+    await cubit.close();
+  });
+
+  test('with the switch on, a share asks even after a high reading', () async {
+    // A tester a few days in, glucose above range now and earlier today:
+    // before, the switch only skipped the two weeks, so nothing showed.
+    await wearFor(3);
+    await prompter.moments.setForceQualified(true);
+    await openNow(mgdl: 240);
+    await prompter.look();
+    expect(await prompter.reportShared(), isTrue);
+    expect(asker.asks, 1);
+    expect(RatingCopy.moment(prompter.lastMoment!), 'Report shared: asked');
+    // And again at the next moment: the switch lifts the once-per-version
+    // limit so each moment can be tried.
+    expect(await prompter.tabShown('insights'), isFalse);
+    clock.advance(const Duration(seconds: 6));
+    expect(await prompter.tabShown('home'), isTrue);
+    expect(asker.asks, 2);
+  });
+
+  test('the last moment says why it did not ask', () async {
+    await wearFor(15);
+    final cubit = RatingStatusCubit(prompter);
+    await openNow(mgdl: 240);
+    await prompter.look();
+    expect(await prompter.reportShared(), isFalse);
+    await Future<void>.delayed(Duration.zero);
+    await cubit.load();
+    expect(
+      RatingCopy.moment(cubit.state!.last!),
+      'Report shared: latest reading not in range or over 1 h old',
+    );
+    // Back in range, the high reading still holds it back for 3 hours.
+    await openNow();
+    expect(await prompter.reportShared(), isFalse);
+    expect(prompter.lastMoment!.block, RatingBlock.recentTrouble);
+    clock.advance(const Duration(hours: 4));
+    await openNow();
+    expect(await prompter.reportShared(), isTrue);
     await cubit.close();
   });
 }

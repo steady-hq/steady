@@ -8,7 +8,7 @@ into another app.
   active on at least 8 of the last 14 local days (the app says what an
   active day is with `noteActiveDay` or `noteActiveDays`).
 - **When:** only when the app calls `check` at a moment it thinks is
-  calm, at least 10 seconds after coming to the front, and not within 24
+  calm, at least 10 seconds after coming to the front, and not within 3
   hours of `noteTrouble`.
 - **How often:** once per app version, 120 days apart, at most twice in
   any 365 days.

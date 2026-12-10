@@ -405,19 +405,27 @@ class _RatingTestSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moments = AppScope.of(context).rating.moments;
+    final rating = AppScope.of(context).rating;
     return BlocProvider(
-      create: (_) => RatingStatusCubit(moments)..load(),
-      child: BlocBuilder<RatingStatusCubit, RatingStanding?>(
-        builder: (context, standing) => GroupedSection(
+      create: (_) => RatingStatusCubit(rating)..load(),
+      child: BlocBuilder<RatingStatusCubit, RatingStatus?>(
+        builder: (context, status) => GroupedSection(
           footer: RatingCopy.testFooter,
           children: [
             GroupedRow(
               key: const Key('settings.ratingStatus'),
               title: RatingCopy.statusRow,
               trailing: GroupedValue(
-                standing == null ? '' : RatingCopy.status(standing),
+                status == null ? '' : RatingCopy.status(status.standing),
               ),
+            ),
+            GroupedRow(
+              key: const Key('settings.ratingLast'),
+              title: RatingCopy.lastMomentRow,
+              subtitle: switch (status?.last) {
+                null => 'None yet',
+                final m => RatingCopy.moment(m),
+              },
             ),
             GroupedRow(
               title: RatingCopy.forceRow,
@@ -425,8 +433,8 @@ class _RatingTestSection extends StatelessWidget {
                 label: RatingCopy.forceRow,
                 child: CupertinoSwitch(
                   key: const Key('settings.ratingForce'),
-                  value: standing?.forced ?? false,
-                  onChanged: standing == null
+                  value: status?.standing.forced ?? false,
+                  onChanged: status == null
                       ? null
                       : context.read<RatingStatusCubit>().setForced,
                 ),

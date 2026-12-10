@@ -46,7 +46,8 @@ final class RatingStanding {
   /// Whether the app first ran long enough ago.
   final bool oldEnough;
 
-  /// Treated as a regular by the test-build switch.
+  /// Treated as a regular by the test-build switch, which also asks at
+  /// every moment (see [RatingRules.check]).
   final bool forced;
 
   bool get qualified => forced || (oldEnough && activeDays >= neededDays);
@@ -96,22 +97,23 @@ final class RatingRules {
     required bool calm,
     DateTime? openedAt,
   }) {
-    if (!calm) return const RatingVerdict.wait(RatingBlock.notCalm);
     if (openedAt == null || now.difference(openedAt) < policy.settleAfterOpen) {
       return const RatingVerdict.wait(RatingBlock.justOpened);
     }
+    final standing = this.standing(record, now);
+    // The test-build switch asks at every moment, so the moments themselves
+    // can be tried: only the settle time after opening still applies.
+    if (standing.forced) return const RatingVerdict.ask();
+    if (!calm) return const RatingVerdict.wait(RatingBlock.notCalm);
     final trouble = record.lastTrouble;
     if (trouble != null && now.difference(trouble) < policy.quietAfterTrouble) {
       return const RatingVerdict.wait(RatingBlock.recentTrouble);
     }
-    final standing = this.standing(record, now);
-    if (!standing.forced) {
-      if (!standing.oldEnough) {
-        return const RatingVerdict.wait(RatingBlock.tooNew);
-      }
-      if (standing.activeDays < standing.neededDays) {
-        return const RatingVerdict.wait(RatingBlock.tooFewDays);
-      }
+    if (!standing.oldEnough) {
+      return const RatingVerdict.wait(RatingBlock.tooNew);
+    }
+    if (standing.activeDays < standing.neededDays) {
+      return const RatingVerdict.wait(RatingBlock.tooFewDays);
     }
     if (record.asks.any((a) => a.version == version)) {
       return const RatingVerdict.wait(RatingBlock.askedThisVersion);

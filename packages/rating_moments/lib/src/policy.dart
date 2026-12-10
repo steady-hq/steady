@@ -6,7 +6,7 @@ final class RatingPolicy {
     this.minActiveDays = 8,
     this.cooldown = const Duration(days: 120),
     this.maxPerYear = 2,
-    this.quietAfterTrouble = const Duration(hours: 24),
+    this.quietAfterTrouble = const Duration(hours: 3),
     this.settleAfterOpen = const Duration(seconds: 10),
     this.keepDays = 30,
   }) : assert(windowDays > 0),

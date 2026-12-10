@@ -50,7 +50,9 @@ abstract final class RatingCopy {
   static const testFooter =
       'A regular has had readings in Steady on 8 of the last 14 days. '
       'Regulars are asked after sharing a report or on leaving Insights, '
-      'at most once per version.';
+      'at most once per version. With the switch on, every one of those '
+      'moments asks, 10 s or more after opening the app.';
+  static const lastMomentRow = 'Last moment';
 
   /// The note a test build shows where the store build asks: TestFlight
   /// never shows the system prompt.
@@ -58,6 +60,30 @@ abstract final class RatingCopy {
   static const testNotice =
       'A store build would ask for a rating now. TestFlight never shows '
       "Apple's prompt.";
+
+  /// The last moment, for the test-build row: what happened and, when it
+  /// did not ask, why.
+  static String moment(RatingMoment m) {
+    final what = switch (m.name) {
+      'report shared' => 'Report shared',
+      'left Insights' => 'Left Insights',
+      _ => 'Back in the app',
+    };
+    if (!m.setUp) return '$what: not set up or demo';
+    final block = m.block;
+    return block == null ? '$what: asked' : '$what: ${waitReason(block)}';
+  }
+
+  static String waitReason(RatingBlock b) => switch (b) {
+    RatingBlock.notCalm => 'latest reading not in range or over 1 h old',
+    RatingBlock.justOpened => 'app opened under 10 s before',
+    RatingBlock.recentTrouble => 'out-of-range reading in the last 3 h',
+    RatingBlock.tooNew => 'first used under 2 weeks ago',
+    RatingBlock.tooFewDays => 'readings on too few days',
+    RatingBlock.askedThisVersion => 'already asked in this version',
+    RatingBlock.cooldown => 'asked under 120 days ago',
+    RatingBlock.yearlyCap => 'asked twice this year',
+  };
 
   static String status(RatingStanding s) => s.forced
       ? 'Regular (switch on)'
@@ -79,6 +105,22 @@ abstract final class RatingCopy {
 ///   and the latest reading is under an hour old and in range.
 /// * Closing the app while on Insights counts as leaving it: the ask
 ///   comes at the next tab change after the app is back.
+/// A moment that could have asked, and why it did not ([block] null: it
+/// asked).
+final class RatingMoment {
+  const RatingMoment(this.name, this.at, this.block, {this.setUp = true});
+
+  /// What happened: `report shared`, `left Insights` or `reopened`.
+  final String name;
+  final DateTime at;
+  final RatingBlock? block;
+
+  /// False during onboarding or in the demo, where it never asks.
+  final bool setUp;
+
+  bool get asked => setUp && block == null;
+}
+
 final class RatingPrompter {
   RatingPrompter({
     required this.moments,
@@ -111,6 +153,19 @@ final class RatingPrompter {
   /// How old the latest reading may be for a calm moment.
   final Duration freshFor;
   final DiagnosticsSink? log;
+
+  /// The last moment and what the rules said, for the test-build rows.
+  RatingMoment? get lastMoment => _lastMoment;
+  set lastMoment(RatingMoment? m) {
+    _lastMoment = m;
+    if (m != null && !_momentsOut.isClosed) _momentsOut.add(m);
+  }
+
+  RatingMoment? _lastMoment;
+  final _momentsOut = StreamController<RatingMoment>.broadcast();
+
+  /// Each moment as it is judged.
+  Stream<RatingMoment> get momentsJudged => _momentsOut.stream;
 
   DateTime? _openedAt;
   String? _tab;
@@ -217,11 +272,20 @@ final class RatingPrompter {
   Future<bool> _maybeAsk(String moment, {Duration wait = Duration.zero}) async {
     try {
       if (!inFront) return false;
-      await _ensureRecord(await settings.read());
+      final s = await settings.read();
+      await _ensureRecord(s);
+      // Never during onboarding or in the demo, whatever the switch says.
+      if (!s.onboardingComplete ||
+          s.activeSource == null ||
+          s.activeSource == SourceId.demo) {
+        lastMoment = RatingMoment(moment, clock(), null, setUp: false);
+        return false;
+      }
       final verdict = await moments.check(
-        calm: await _calm(),
+        calm: await _calm(s),
         openedAt: _openedAt,
       );
+      lastMoment = RatingMoment(moment, clock(), verdict.block);
       if (!verdict.ask) return false;
       if (wait > Duration.zero) {
         await Future<void>.delayed(wait);
@@ -237,12 +301,8 @@ final class RatingPrompter {
     }
   }
 
-  Future<bool> _calm() async {
-    final s = await settings.read();
-    if (!s.onboardingComplete) return false;
-    if (s.activeSource == null || s.activeSource == SourceId.demo) {
-      return false;
-    }
+  /// A calm moment: the latest reading is fresh and in range.
+  Future<bool> _calm(AppSettings s) async {
     final latest = await readings.latest();
     if (latest == null || !_fresh(latest, clock())) return false;
     return s.targetRange.classify(latest.mgdl) == GlucoseBand.inRange;
@@ -252,25 +312,44 @@ final class RatingPrompter {
       now.difference(r.time) <= freshFor;
 
   Future<void> dispose() async {
+    await _momentsOut.close();
     await _changes?.cancel();
     _changes = null;
   }
 }
 
-/// The test-build row: how close this phone is to being asked, and the
-/// switch that treats the person as a regular.
-final class RatingStatusCubit extends Cubit<RatingStanding?> {
-  RatingStatusCubit(this.moments) : super(null);
+/// What the test-build rows show: how close this phone is to being
+/// asked, and the last moment with why it did or did not ask.
+final class RatingStatus {
+  const RatingStatus(this.standing, this.last);
 
-  final RatingMoments moments;
+  final RatingStanding standing;
+  final RatingMoment? last;
+}
+
+/// The test-build rows: how close this phone is to being asked, the last
+/// moment, and the switch that treats the person as a regular.
+final class RatingStatusCubit extends Cubit<RatingStatus?> {
+  RatingStatusCubit(this.prompter) : super(null) {
+    _judged = prompter.momentsJudged.listen((_) => unawaited(load()));
+  }
+
+  final RatingPrompter prompter;
+  late final StreamSubscription<RatingMoment> _judged;
 
   Future<void> load() async {
-    final s = await moments.standing();
-    if (!isClosed) emit(s);
+    final s = await prompter.moments.standing();
+    if (!isClosed) emit(RatingStatus(s, prompter.lastMoment));
   }
 
   Future<void> setForced(bool on) async {
-    await moments.setForceQualified(on);
+    await prompter.moments.setForceQualified(on);
     await load();
+  }
+
+  @override
+  Future<void> close() async {
+    await _judged.cancel();
+    return super.close();
   }
 }

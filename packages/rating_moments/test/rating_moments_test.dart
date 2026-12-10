@@ -30,6 +30,26 @@ void main() {
     openedAt: openedAt ?? now.subtract(const Duration(minutes: 1)),
   );
 
+  /// [record] with readings on each of the 14 days up to [now]: a regular.
+  RatingRecord asRegular(RatingRecord record, DateTime now) =>
+      rules.withActiveDays(record, [
+        for (var d = 0; d < 14; d++) now.subtract(Duration(days: d)),
+      ], now);
+
+  RatingVerdict checkRegular(
+    RatingRecord record,
+    DateTime now, {
+    bool calm = true,
+    String version = '26.12.2',
+    DateTime? openedAt,
+  }) => check(
+    asRegular(record, now),
+    now,
+    calm: calm,
+    version: version,
+    openedAt: openedAt,
+  );
+
   group('dayKey and recentDays', () {
     test('use the local calendar date', () {
       expect(dayKey(DateTime(2026, 3, 9, 23, 59)), '2026-03-09');
@@ -79,24 +99,39 @@ void main() {
       expect(check(record, day15).block, RatingBlock.tooNew);
     });
 
-    test('the test-build switch makes anyone a regular', () {
-      final record = RatingRecord(firstSeen: start, forceQualified: true);
-      expect(check(record, start.add(const Duration(minutes: 5))).ask, isTrue);
+    test('the test-build switch asks at every moment', () {
+      final now = start.add(const Duration(minutes: 5));
+      var record = RatingRecord(
+        firstSeen: start,
+        forceQualified: true,
+        lastTrouble: now.subtract(const Duration(minutes: 1)),
+      );
+      record = rules.withAsk(record, now, '26.12.2');
+      expect(check(record, now, calm: false).ask, isTrue);
+      // Only the settle time after opening still applies.
+      expect(
+        check(
+          record,
+          now,
+          openedAt: now.subtract(const Duration(seconds: 3)),
+        ).block,
+        RatingBlock.justOpened,
+      );
     });
   });
 
   group('the moment', () {
-    final record = RatingRecord(firstSeen: start, forceQualified: true);
+    final record = RatingRecord(firstSeen: start);
     final now = start.add(const Duration(days: 20));
 
     test('waits when the app says the moment is not calm', () {
-      expect(check(record, now, calm: false).block, RatingBlock.notCalm);
+      expect(checkRegular(record, now, calm: false).block, RatingBlock.notCalm);
     });
 
     test('waits for 10 seconds after the app opens', () {
       final opened = now.subtract(const Duration(seconds: 9));
       expect(
-        check(record, now, openedAt: opened).block,
+        checkRegular(record, now, openedAt: opened).block,
         RatingBlock.justOpened,
       );
       expect(
@@ -107,31 +142,31 @@ void main() {
       );
     });
 
-    test('waits 24 hours after trouble', () {
+    test('waits 3 hours after trouble', () {
       final troubled = record.copyWith(
-        lastTrouble: now.subtract(const Duration(hours: 23)),
+        lastTrouble: now.subtract(const Duration(hours: 2)),
       );
-      expect(check(troubled, now).block, RatingBlock.recentTrouble);
+      expect(checkRegular(troubled, now).block, RatingBlock.recentTrouble);
       final later = now.add(const Duration(hours: 2));
-      expect(check(troubled, later).ask, isTrue);
+      expect(checkRegular(troubled, later).ask, isTrue);
     });
   });
 
   group('how often', () {
-    final base = RatingRecord(firstSeen: start, forceQualified: true);
+    final base = RatingRecord(firstSeen: start);
     final first = start.add(const Duration(days: 20));
 
     test('once per version', () {
       final asked = rules.withAsk(base, first, '26.12.2');
       final much = first.add(const Duration(days: 200));
-      expect(check(asked, much).block, RatingBlock.askedThisVersion);
-      expect(check(asked, much, version: '27.6.1').ask, isTrue);
+      expect(checkRegular(asked, much).block, RatingBlock.askedThisVersion);
+      expect(checkRegular(asked, much, version: '27.6.1').ask, isTrue);
     });
 
     test('120 days apart, even in a new version', () {
       final asked = rules.withAsk(base, first, '26.12.2');
       expect(
-        check(
+        checkRegular(
           asked,
           first.add(const Duration(days: 119)),
           version: '27.1.1',
@@ -139,7 +174,7 @@ void main() {
         RatingBlock.cooldown,
       );
       expect(
-        check(
+        checkRegular(
           asked,
           first.add(const Duration(days: 121)),
           version: '27.1.1',
@@ -153,9 +188,9 @@ void main() {
       final second = first.add(const Duration(days: 130));
       r = rules.withAsk(r, second, 'b');
       final third = second.add(const Duration(days: 130));
-      expect(check(r, third, version: 'c').block, RatingBlock.yearlyCap);
+      expect(checkRegular(r, third, version: 'c').block, RatingBlock.yearlyCap);
       final fourth = first.add(const Duration(days: 366));
-      expect(check(r, fourth, version: 'c').ask, isTrue);
+      expect(checkRegular(r, fourth, version: 'c').ask, isTrue);
     });
 
     test('asks older than a year are forgotten', () {
@@ -279,7 +314,10 @@ void main() {
     });
 
     test('trouble holds an ask back', () async {
-      await moments.setForceQualified(true);
+      for (var d = 0; d <= 14; d++) {
+        now = start.add(Duration(days: d));
+        await moments.noteActiveDay();
+      }
       await moments.noteTrouble();
       now = now.add(const Duration(minutes: 5));
       final opened = now.subtract(const Duration(minutes: 1));
@@ -287,6 +325,9 @@ void main() {
         (await moments.check(calm: true, openedAt: opened)).block,
         RatingBlock.recentTrouble,
       );
+      // The test-build switch asks anyway.
+      await moments.setForceQualified(true);
+      expect((await moments.check(calm: true, openedAt: opened)).ask, isTrue);
     });
 
     test('an active day is written once per day', () async {
