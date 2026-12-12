@@ -1,1 +1,3 @@
 #include "Generated.xcconfig"
+// Xcode Cloud only: the signing team, written by ci_scripts/ci_post_clone.sh.
+#include? "ci_team.xcconfig"
