@@ -203,6 +203,32 @@ void main() {
     });
   }
 
+  // A day with a gap in the readings: the day score says it rests on the
+  // hours that have them.
+  testWidgets('score with a gap', (tester) async {
+    final day = DateTime(testNow.year, testNow.month, testNow.day);
+    await open(
+      tester,
+      deps: fakeSourceDependencies(
+        readings: [
+          ...fakeLine(day, day.add(const Duration(hours: 2, minutes: 30))),
+          ...fakeLine(
+            day.add(const Duration(hours: 6)),
+            testNow.subtract(const Duration(minutes: 3)),
+          ),
+        ],
+      ),
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('today.score')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, 'score_gap');
+    await tester.unmountApp();
+  });
+
   testWidgets('stale', (tester) async {
     await open(
       tester,

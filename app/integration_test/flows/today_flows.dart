@@ -128,6 +128,15 @@ Future<void> browsePastDaysOnHome(WidgetTester tester) async {
   expect(now, findsNothing);
   expect(_chart(tester).window.end, e2eNow.toUtc());
   expect(find.text('Pasta', skipOffstage: false), findsNothing);
+  // The day score says how much of the day it rests on: today so far.
+  final basis = find.textContaining(
+    RegExp(r'of\sreadings'),
+    skipOffstage: false,
+  );
+  expect(
+    tester.widget<Text>(basis).textSpan!.toPlainText(),
+    'Day score · from 10 h of readings',
+  );
 
   // One day back: yesterday's chart, numbers and log.
   await tapKey(tester, 'today.earlier');
@@ -137,6 +146,11 @@ Future<void> browsePastDaysOnHome(WidgetTester tester) async {
   expect(_chart(tester).window.start, DateTime(2026, 11, 29).toUtc());
   expect(_chart(tester).window.end, DateTime(2026, 11, 30).toUtc());
   expect(_chart(tester).events.map((e) => e.label), contains('Pasta'));
+  // Yesterday's score rests on the whole day of readings.
+  expect(
+    tester.widget<Text>(basis).textSpan!.toPlainText(),
+    'Day score · from 24 h of readings',
+  );
   // The line under the day row gives that day's high and low.
   final sentence = find.byKey(const Key('today.sentence'));
   expect(tester.widget<Text>(sentence).data, startsWith('High '));

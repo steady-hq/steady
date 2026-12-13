@@ -396,6 +396,28 @@ void main() {
       expect(score.spokenDetail, contains('Time in range 100%, 71 of 71'));
       expect(score.info.title, 'Day score');
       expect(score.info.body, contains('0 to 100'));
+      expect(score.info.body, contains('only the hours that have'));
+      // Midnight to 09:40 has readings throughout.
+      expect(score.basis, 'from 10 h of readings');
+      expect(
+        score.spokenLabel,
+        startsWith('Day score 100, from 10 h of readings. Time in range'),
+      );
+    });
+
+    test('the score says how many hours of readings it covers', () {
+      // Readings 00:00-02:00 and 05:00-09:40: the three-hour gap is left
+      // out, so the score rests on about 6 h 40 min.
+      final s = build([
+        ..._line(DateTime(2026, 11, 30), DateTime(2026, 11, 30, 2), (_) => 110),
+        ..._line(
+          DateTime(2026, 11, 30, 5),
+          _now.subtract(const Duration(minutes: 1)),
+          (_) => 110,
+        ),
+      ]);
+      expect(s.score!.value, '100');
+      expect(s.score!.basis, 'from 7 h of readings');
     });
 
     test('too little data shows why there is no score', () {
@@ -410,6 +432,8 @@ void main() {
       expect(s.score!.parts, isEmpty);
       expect(s.score!.detail, s.score!.unavailable);
       expect(s.score!.unavailable, contains('2 h'));
+      expect(s.score!.basis, isNull);
+      expect(s.score!.spokenLabel, startsWith('Day score –. A day score'));
     });
 
     test("today's complete meals count as a part", () {

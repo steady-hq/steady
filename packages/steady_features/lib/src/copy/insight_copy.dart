@@ -151,6 +151,18 @@ final class InsightCopy {
     'covered': _f.duration(InsightThresholds.scoreMinCovered),
   });
 
+  /// How much of the day the score rests on: "from 13 h of readings".
+  /// Whole hours, never under one.
+  String scoreBasis(Duration covered) {
+    // To the nearest hour, but "24 h" only for a whole day of readings: a
+    // short gap must not read as full coverage.
+    final most = covered >= const Duration(hours: 24) ? 24 : 23;
+    final hours = (covered.inMinutes / 60).round().clamp(1, most);
+    return fill(Templates.scoreBasis, {
+      'covered': _f.duration(Duration(hours: hours)),
+    });
+  }
+
   /// What the day score is, in a few plain sentences, for the sheet that
   /// opens from it.
   InsightText scoreInfo({TargetRange range = TargetRange.standard}) =>

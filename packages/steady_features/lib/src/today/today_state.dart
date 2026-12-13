@@ -231,7 +231,13 @@ final class TodayScore {
     required this.info,
     this.unavailable,
     this.fraction,
+    this.basis,
   });
+
+  /// How much of the day the score covers, "from 13 h of readings", shown after
+  /// the title, or
+  /// null when there is no score. The score counts only time with readings.
+  final String? basis;
 
   /// What the score is, for the sheet that opens from its row.
   final InsightText info;
@@ -265,6 +271,10 @@ final class TodayScore {
                 '${p.label} ${p.value}${p.note == null ? '' : ', ${p.note}'}',
           )
           .join('. ');
+
+  /// "Day score 82, from 13 h of readings. Time in range 74%, 44 of 60."
+  String get spokenLabel =>
+      '$title $value${basis == null ? '' : ', $basis'}. $spokenDetail';
 }
 
 /// Everything the Today chart draws.
@@ -793,6 +803,7 @@ TodayScore _score(
     fraction: score.total / 100,
     parts: copy.scoreParts(score, range: range),
     info: copy.scoreInfo(range: range),
+    basis: copy.scoreBasis(day.stats.covered),
   );
 }
 

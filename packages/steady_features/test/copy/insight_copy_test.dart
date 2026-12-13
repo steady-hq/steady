@@ -8,6 +8,15 @@ void main() {
   const mgdl = InsightCopy();
   const mmol = InsightCopy(Formats(unit: GlucoseUnit.mmol, use24h: false));
 
+  test('the day score basis is in whole hours, 24 h only for a full day', () {
+    String basis(int minutes) => mgdl.scoreBasis(Duration(minutes: minutes));
+    expect(basis(130), 'from 2 h of readings');
+    expect(basis(400), 'from 7 h of readings');
+    // A short gap never reads as the whole day.
+    expect(basis(24 * 60 - 20), 'from 23 h of readings');
+    expect(basis(24 * 60), 'from 24 h of readings');
+  });
+
   group('meal', () {
     test('a spike that came back, in mg/dL', () {
       expect(mgdl.mealLabel(spikeMeal), 'Spike');

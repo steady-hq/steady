@@ -50,7 +50,10 @@ abstract final class Templates {
       'how little glucose moved around ({steadyWeight}), and the share of '
       'logged meals at or under {high} {checkpoint} later ({mealWeight}). '
       'On a day without logged meals the first two make up the whole '
-      'score. It is a summary of these numbers and nothing else.';
+      'score. It counts only the hours that have sensor readings; hours '
+      'without readings are left out. It is a summary of these numbers and '
+      'nothing else.';
+  static const scoreBasis = 'from {covered} of readings';
   static const scoreNone =
       'A day score appears once there are {covered} of sensor readings.';
 
@@ -468,6 +471,7 @@ abstract final class Templates {
     scoreMealsValue,
     scorePoints,
     scoreInfo,
+    scoreBasis,
     scoreNone,
     weekTitle,
     weekBody,

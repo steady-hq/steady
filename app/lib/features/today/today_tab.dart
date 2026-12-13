@@ -310,7 +310,7 @@ class _ScoreRow extends StatelessWidget {
       container: true,
       button: true,
       excludeSemantics: true,
-      label: '${score.title} ${score.value}. ${score.spokenDetail}',
+      label: score.spokenLabel,
       hint: TodayCopy.scoreHint,
       onTap: () => showMetricInfo(context, score.info),
       child: GestureDetector(
@@ -325,12 +325,7 @@ class _ScoreRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      score.title,
-                      style: t.type.subheadEmphasis.copyWith(
-                        color: c.labelPrimary,
-                      ),
-                    ),
+                    _ScoreTitle(score: score),
                     SizedBox(height: t.space.xxs),
                     Text(
                       score.detail,
@@ -353,6 +348,51 @@ class _ScoreRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Day score · from 13 h of readings" on one line. When that does not fit
+/// (large text), the basis goes on its own line without the dot, so the
+/// title never ends in a dangling separator.
+class _ScoreTitle extends StatelessWidget {
+  const _ScoreTitle({required this.score});
+
+  final TodayScore score;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.steady;
+    final c = t.colors;
+    final titleStyle = t.type.subheadEmphasis.copyWith(color: c.labelPrimary);
+    final basisStyle = t.type.footnote.copyWith(color: c.labelTertiary);
+    final basis = score.basis;
+    if (basis == null) return Text(score.title, style: titleStyle);
+    final oneLine = TextSpan(
+      children: [
+        TextSpan(text: score.title, style: titleStyle),
+        TextSpan(text: ' · $basis', style: basisStyle),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: oneLine,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout(maxWidth: constraints.maxWidth);
+        final fits = !painter.didExceedMaxLines;
+        painter.dispose();
+        if (fits) return Text.rich(oneLine);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(score.title, style: titleStyle),
+            Text(basis, style: basisStyle),
+          ],
+        );
+      },
     );
   }
 }
