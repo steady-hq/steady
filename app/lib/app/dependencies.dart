@@ -629,6 +629,14 @@ class AppDependencies {
     unawaited(updateContent());
   }
 
+  /// Turns saving to the health store off, before a source starts showing
+  /// another followed person; the person turns it on again for them.
+  Future<void> stopSavingGlucose() async {
+    if (!(await glucoseExport.read()).enabled) return;
+    await glucoseExporter?.disable();
+    log.add('export', 'saving turned off: another followed person');
+  }
+
   /// Starts [id] over after it began showing another followed person:
   /// drops its stored readings and syncs it again (see
   /// [ActiveSourceSync.restart]).

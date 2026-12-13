@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:source_librelinkup/source_librelinkup.dart';
 import 'package:source_librelinkup/testing.dart';
 import 'package:steady/app/dependencies.dart';
+import 'package:steady_core/steady_core.dart' show WorkoutImportState;
 import 'package:steady_core/testing.dart';
 
 import '../helpers/fakes.dart';
@@ -121,6 +122,53 @@ void main() {
     await tester.tapKey('tab.home');
     await tester.pumpAndSettle();
     await shot(tester, 'librelinkup_home_second_person');
+    await tester.unmountApp();
+    await source.dispose();
+  });
+
+  testWidgets('choosing another person while saving to Apple Health', (
+    tester,
+  ) async {
+    final clock = FakeClock(DateTime(2026, 11, 30, 9, 41));
+    final server = FakeLibreLinkUpServer(
+      clock: clock.call,
+      connections: [
+        (id: 'p-sam', firstName: 'Sam'),
+        (id: 'p-kim', firstName: 'Kim'),
+      ],
+    );
+    final source = LibreLinkUpSource(
+      client: server.client,
+      clock: clock.call,
+      store: InMemorySecretStore(),
+      pollEvery: const Duration(days: 1),
+    );
+    await usePhoneSurface(tester);
+    await tester.pumpSteadyApp(
+      dependencies: fakeDependencies(
+        now: clock(),
+        settings: onboarded,
+        extraSources: [libreLinkUpOption(source)],
+        exportTarget: FakeGlucoseExportTarget(),
+        glucoseExport: InMemoryWorkoutImportStore(
+          WorkoutImportState(enabled: true),
+        ),
+      ),
+    );
+    await tester.tapKey('tab.settings');
+    await tester.tapKey('settings.source');
+    await tester.tapKey('source.librelinkup');
+    await tester.enterText(input('email'), server.email);
+    await tester.enterText(input('password'), server.password);
+    await tester.tapKey('setup.action');
+    await tester.tapKey('setup.action');
+    await tester.tapKey('sources.person.p-kim');
+    await shot(tester, 'librelinkup_choose_person_saving');
+
+    await tester.tapKey('sources.person.confirm');
+    await tester.pumpAndSettle();
+    await tester.tapKey('page.back');
+    await shot(tester, 'librelinkup_saving_after_switch');
     await tester.unmountApp();
     await source.dispose();
   });

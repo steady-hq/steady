@@ -69,10 +69,19 @@ abstract final class DataSourcesCopy {
     required String source,
     required String from,
     required String to,
-  }) =>
-      'Steady removes ${from.isEmpty ? 'the current' : '$from’s'} $source '
-      'readings from this phone and brings in '
-      '${to.isEmpty ? 'the last 12 hours for the person you chose' : '$to’s last 12 hours'}.';
+    String? savingTo,
+  }) {
+    final fromWhose = from.isEmpty ? 'the current' : '$from’s';
+    final toWhose = to.isEmpty ? 'the new person’s' : '$to’s';
+    final saving = savingTo == null
+        ? ''
+        : ' Saving to $savingTo turns off, so $toWhose readings aren’t '
+              'saved next to ${from.isEmpty ? 'the current ones' : '$from’s'}. '
+              'You can turn it on again in Settings.';
+    return 'Steady removes $fromWhose $source readings from this phone and '
+        'brings in $toWhose last 12 hours.$saving';
+  }
+
   static String choosePersonAction(String name) =>
       name.isEmpty ? 'Show This Person' : 'Show $name';
 

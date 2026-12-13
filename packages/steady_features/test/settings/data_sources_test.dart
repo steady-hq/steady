@@ -479,4 +479,33 @@ void main() {
       await cubit.close();
     });
   });
+
+  test('the sheet before choosing another person says what goes', () {
+    expect(
+      DataSourcesCopy.choosePersonMessage(
+        source: 'LibreLinkUp',
+        from: 'Sam',
+        to: 'Kim',
+      ),
+      'Steady removes Sam’s LibreLinkUp readings from this phone and '
+      'brings in Kim’s last 12 hours.',
+    );
+    final saving = DataSourcesCopy.choosePersonMessage(
+      source: 'LibreLinkUp',
+      from: 'Sam',
+      to: 'Kim',
+      savingTo: 'Apple Health',
+    );
+    expect(saving, contains('Saving to Apple Health turns off'));
+    expect(saving, contains('Kim’s readings aren’t saved next to Sam’s'));
+    final unnamed = DataSourcesCopy.choosePersonMessage(
+      source: 'LibreLinkUp',
+      from: '',
+      to: '',
+      savingTo: 'Apple Health',
+    );
+    expect(unnamed, isNot(contains(' ’s')));
+    expect(DataSourcesCopy.choosePersonAction(''), 'Show This Person');
+    expect(DataSourcesCopy.person(''), 'No name given');
+  });
 }

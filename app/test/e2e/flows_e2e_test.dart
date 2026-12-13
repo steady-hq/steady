@@ -52,6 +52,10 @@ void main() {
     onPhone(chooseLibreLinkUpPerson),
   );
   testWidgets(
+    'choosing another LibreLinkUp person stops saving to Apple Health',
+    onPhone(chooseLibreLinkUpPersonWhileSaving),
+  );
+  testWidgets(
     'glucose source and Apple Health',
     onPhone(glucoseSourceAndAppleHealth),
   );

@@ -175,3 +175,75 @@ Future<void> chooseLibreLinkUpPerson(WidgetTester tester) async {
   await endApp(tester);
   await source.dispose();
 }
+
+/// With "Save to Apple Health" on, choosing another followed person says
+/// that saving turns off and turns it off, so the new person's readings
+/// never land in Apple Health next to the previous person's.
+///
+/// Shared by `test/e2e/` and `integration_test/`.
+Future<void> chooseLibreLinkUpPersonWhileSaving(WidgetTester tester) async {
+  final clock = FakeClock(e2eNow);
+  final server = FakeLibreLinkUpServer(
+    clock: clock.call,
+    connections: [
+      (id: 'p-sam', firstName: 'Sam'),
+      (id: 'p-kim', firstName: 'Kim'),
+    ],
+    valuesFor: {'p-sam': (_) => 95, 'p-kim': (_) => 163},
+  );
+  final source = LibreLinkUpSource(
+    client: server.client,
+    clock: clock.call,
+    store: InMemorySecretStore(),
+    pollEvery: const Duration(days: 1),
+  );
+  await source.restore();
+  final health = FakeGlucoseExportTarget();
+  final saving = InMemoryWorkoutImportStore(WorkoutImportState(enabled: true));
+  final deps = e2eDependencies(
+    clock: clock,
+    settings: const AppSettings(
+      disclaimerAccepted: true,
+      onboardingComplete: true,
+    ),
+    extraSources: [libreLinkUpOption(source)],
+    exportTarget: health,
+    glucoseExport: saving,
+  );
+  await startApp(tester, deps);
+
+  await tapKey(tester, 'tab.settings');
+  await tapKey(tester, 'settings.source');
+  await tapKey(tester, 'source.librelinkup');
+  Finder input(String key) => find.descendant(
+    of: find.byKey(Key('setup.field.$key')),
+    matching: find.byType(EditableText),
+  );
+  await tester.enterText(input('email'), server.email);
+  await tester.enterText(input('password'), server.password);
+  await tapKey(tester, 'setup.action');
+  await tapKey(tester, 'setup.action');
+  await tester.pumpAndSettle();
+  // Sam's readings are saved, as the person asked.
+  expect(health.saved, isNotEmpty);
+  expect(health.saved.every((r) => r.mgdl == 95), isTrue);
+  final samSaved = health.saved.length;
+
+  await tapKey(tester, 'sources.person.p-kim');
+  expect(find.textContaining('Saving to Apple Health turns off'), findsOne);
+  await tapKey(tester, 'sources.person.confirm');
+  await tester.pumpAndSettle();
+  expect(source.account!.personId, 'p-kim');
+  expect((await saving.read()).enabled, isFalse);
+
+  // Kim's readings are on Home, and none of them went to Apple Health.
+  await tapKey(tester, 'page.back');
+  await tapKey(tester, 'tab.home');
+  await tester.pumpAndSettle();
+  expect(find.text('163'), findsWidgets);
+  expect(health.saved, hasLength(samSaved));
+  expect(health.saved.any((r) => r.mgdl == 163), isFalse);
+
+  await endApp(tester);
+  await source.dispose();
+}

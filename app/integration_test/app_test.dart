@@ -87,6 +87,10 @@ void main() {
     'choose the followed LibreLinkUp person',
     chooseLibreLinkUpPerson,
   );
+  testWidgets(
+    'choosing another LibreLinkUp person stops saving to Apple Health',
+    chooseLibreLinkUpPersonWhileSaving,
+  );
   testWidgets('glucose source and Apple Health', glucoseSourceAndAppleHealth);
 
   // Device only: the real plugin answers on this phone or emulator. No

@@ -155,6 +155,7 @@ final class SourcesCubit extends Cubit<SourcesState> {
     required this.settings,
     this.log,
     this.secondary = SourceId.health,
+    this.beforePersonChosen,
     this.onPersonChosen,
   }) : super(
          SourcesState(
@@ -192,6 +193,12 @@ final class SourcesCubit extends Cubit<SourcesState> {
   /// The health store's source id; shown as secondary when the catalog
   /// has it.
   final SourceId secondary;
+
+  /// Runs before a source starts showing another person's glucose, while
+  /// nothing of theirs is stored yet: the app turns off saving to the
+  /// health store, so one person's readings never land next to another's
+  /// there without the person choosing it.
+  final Future<void> Function(SourceId id)? beforePersonChosen;
 
   /// Runs after a source starts showing another person's glucose, to drop
   /// the readings it stored for the one before and sync again (the app's
@@ -316,6 +323,10 @@ final class SourcesCubit extends Cubit<SourcesState> {
   Future<void> choosePerson(SourceId id, String personId) async {
     final source = _people(id);
     if (source == null || source.account?.personId == personId) return;
+    if (!source.account!.people.any((p) => p.id == personId)) {
+      throw ArgumentError.value(personId, 'personId', 'not followed');
+    }
+    await beforePersonChosen?.call(id);
     await source.choosePerson(personId);
     log?.add('source', '$id: showing another followed person');
     _emit();

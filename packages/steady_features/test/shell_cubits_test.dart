@@ -671,6 +671,35 @@ void main() {
       await sync.stop();
     });
 
+    test(
+      'saving is stopped before the switch, and only for a real one',
+      () async {
+        final llu = people();
+        final calls = <String>[];
+        final c = SourcesCubit(
+          catalog: SourceCatalog([
+            SourceOption(source: llu, name: 'LibreLinkUp', description: ''),
+          ]),
+          settings: InMemorySettingsStore(
+            const AppSettings(activeSource: SourceId.libreLinkUp),
+          ),
+          beforePersonChosen: (_) async =>
+              calls.add('before: ${llu.account!.personId}'),
+          onPersonChosen: (_) async =>
+              calls.add('after: ${llu.account!.personId}'),
+        );
+        await expectLater(
+          c.choosePerson(SourceId.libreLinkUp, 'nobody'),
+          throwsArgumentError,
+        );
+        await c.choosePerson(SourceId.libreLinkUp, 'sam');
+        expect(calls, isEmpty, reason: 'a stranger or the person shown');
+        await c.choosePerson(SourceId.libreLinkUp, 'kim');
+        expect(calls, ['before: sam', 'after: kim']);
+        await c.close();
+      },
+    );
+
     test('a source without people has no choice', () async {
       final a = FakeGlucoseSource();
       final c = SourcesCubit(

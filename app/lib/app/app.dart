@@ -34,6 +34,7 @@ class _SteadyAppState extends State<SteadyApp> with WidgetsBindingObserver {
     catalog: deps.catalog,
     settings: deps.settings,
     log: deps.log,
+    beforePersonChosen: (_) => deps.stopSavingGlucose(),
     onPersonChosen: deps.restartSource,
   );
 

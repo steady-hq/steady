@@ -269,6 +269,7 @@ class _PeopleGroup extends StatelessWidget {
   Future<void> _confirm(BuildContext context, SharedPerson to) async {
     final l = AppLocalizations.of(context);
     final cubit = context.read<SourcesCubit>();
+    final export = context.read<GlucoseExportCubit>();
     final ok = await showCupertinoModalPopup<bool>(
       context: context,
       builder: (popup) => CupertinoActionSheet(
@@ -277,6 +278,7 @@ class _PeopleGroup extends StatelessWidget {
             source: row.name,
             from: account.sharedBy,
             to: to.name,
+            savingTo: export.state.enabled ? export.storeName : null,
           ),
         ),
         actions: [
