@@ -582,6 +582,110 @@ void main() {
     });
   });
 
+  group('choosing a followed person', () {
+    GlucoseReading r(int minutes, double mgdl, [SourceId? source]) =>
+        GlucoseReading(
+          time: _t0.subtract(Duration(minutes: minutes)),
+          mgdl: mgdl,
+          source: source ?? SourceId.libreLinkUp,
+        );
+    FakePeopleSource people() => FakePeopleSource(
+      people: const [
+        SharedPerson(id: 'sam', name: 'Sam'),
+        SharedPerson(id: 'kim', name: 'Kim'),
+      ],
+      byPerson: {
+        'sam': FakeGlucoseSource(readings: [r(5, 100), r(10, 101)]),
+        'kim': FakeGlucoseSource(readings: [r(5, 200)]),
+      },
+    );
+
+    test('the row lists the people, and choosing replaces the readings '
+        "with the new person's", () async {
+      final clock = FakeClock(_t0);
+      final llu = people();
+      final health = FakeGlucoseSource(
+        id: SourceId.health,
+        capabilities: const SourceCapabilities(live: false),
+        readings: [r(60, 90, SourceId.health)],
+      );
+      final catalog = SourceCatalog([
+        SourceOption(source: llu, name: 'LibreLinkUp', description: ''),
+        SourceOption(source: health, name: 'Apple Health', description: ''),
+      ]);
+      final store = InMemorySettingsStore(
+        const AppSettings(activeSource: SourceId.libreLinkUp),
+      );
+      final repo = InMemoryGlucoseRepository();
+      final syncState = InMemorySyncStateStore();
+      final log = DiagnosticsLog(clock: clock.call);
+      final sync = ActiveSourceSync(
+        catalog: catalog,
+        settings: store,
+        readings: repo,
+        syncState: syncState,
+        clock: clock.call,
+        secondary: health,
+        log: log,
+        every: null,
+      )..start();
+      final c = SourcesCubit(
+        catalog: catalog,
+        settings: store,
+        log: log,
+        onPersonChosen: sync.restart,
+      );
+      await _flush();
+      await sync.idle;
+      expect((await repo.latest())?.mgdl, 100);
+
+      final row = c.state.primaryRow!;
+      expect(row.account!.canChoosePerson, isTrue);
+      expect(row.account!.personId, 'sam');
+
+      await c.refreshPeople(SourceId.libreLinkUp);
+      expect(llu.refreshCalls, 1);
+
+      await c.choosePerson(SourceId.libreLinkUp, 'kim');
+      await sync.idle;
+      expect(c.state.primaryRow!.account!.personId, 'kim');
+      expect(c.state.primaryRow!.account!.sharedBy, 'Kim');
+      final from = _t0.subtract(const Duration(days: 1));
+      final stored = await repo.raw(from, _t0, source: SourceId.libreLinkUp);
+      expect(stored.map((x) => x.mgdl), [200], reason: "Sam's are gone");
+      expect((await repo.latest())?.mgdl, 200);
+      expect(
+        await repo.raw(from, _t0, source: SourceId.health),
+        hasLength(1),
+        reason: 'other sources keep theirs',
+      );
+      expect(log.asText(), contains('restarted, 2 readings deleted'));
+      expect(log.asText(), isNot(contains('Kim')), reason: 'no names logged');
+
+      // The person already shown: nothing happens.
+      await c.choosePerson(SourceId.libreLinkUp, 'kim');
+      await sync.idle;
+      expect(log.asText().split('restarted').length, 2);
+
+      await c.close();
+      await sync.stop();
+    });
+
+    test('a source without people has no choice', () async {
+      final a = FakeGlucoseSource();
+      final c = SourcesCubit(
+        catalog: _catalog(a),
+        settings: InMemorySettingsStore(AppSettings(activeSource: a.id)),
+        onPersonChosen: (_) async => fail('not for this source'),
+      );
+      await _flush();
+      expect(c.state.primaryRow!.account, isNull);
+      await c.refreshPeople(a.id);
+      await c.choosePerson(a.id, 'anyone');
+      await c.close();
+    });
+  });
+
   group('DiagnosticsLog and DiagnosticsCubit', () {
     test('log keeps the newest lines up to capacity', () {
       final log = DiagnosticsLog(clock: () => _t0, capacity: 2);

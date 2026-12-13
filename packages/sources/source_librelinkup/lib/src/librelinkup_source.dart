@@ -19,7 +19,7 @@ import 'setup_texts.dart';
 /// while someone listens, which the app does in the foreground.
 ///
 /// Call [restore] once after creating it.
-final class LibreLinkUpSource implements GlucoseSource, AccountSource {
+final class LibreLinkUpSource implements GlucoseSource, PersonChoiceSource {
   LibreLinkUpSource({
     http.Client? client,
     required this.clock,
@@ -29,6 +29,7 @@ final class LibreLinkUpSource implements GlucoseSource, AccountSource {
     this.staleAfter = const Duration(minutes: 15),
     this.graphCacheFor = const Duration(seconds: 30),
     this.rateLimitPause = const Duration(minutes: 5),
+    this.peopleCacheFor = const Duration(minutes: 5),
   }) : api = api ?? LluApi(client: client ?? http.Client());
 
   final LluApi api;
@@ -53,6 +54,9 @@ final class LibreLinkUpSource implements GlucoseSource, AccountSource {
   /// long.
   final Duration rateLimitPause;
 
+  /// [refreshPeople] asks the service at most this often.
+  final Duration peopleCacheFor;
+
   /// How far back the cloud graph reaches.
   static const historyWindow = Duration(hours: 12);
 
@@ -71,17 +75,23 @@ final class LibreLinkUpSource implements GlucoseSource, AccountSource {
   DateTime? _pausedUntil;
   DateTime? _lastEmitted;
   DateTime? _newest;
+  DateTime? _peopleAt;
   Timer? _timer;
 
   @override
   SourceId get id => SourceId.libreLinkUp;
 
-  /// The signed-in follower account and whose glucose it shows; null
-  /// while signed out. Never the password or token.
+  /// The signed-in follower account, everyone it follows and whose
+  /// glucose it shows; null while signed out. Never the password or token.
   @override
   SourceAccount? get account => switch (_session) {
     null => null,
-    final s => SourceAccount(email: s.email, sharedBy: s.patientName),
+    final s => SourceAccount(
+      email: s.email,
+      sharedBy: s.patientName,
+      people: s.people,
+      personId: s.patientId,
+    ),
   };
 
   @override
@@ -154,7 +164,8 @@ final class LibreLinkUpSource implements GlucoseSource, AccountSource {
           );
           final people = await api.connections(auth);
           if (people.value.isEmpty) return LluTexts.noConnections;
-          final first = people.value.first;
+          final shared = sharedPeople(people.value);
+          final first = shared.first;
           final renewed = people.ticket ?? ticket;
           final session = LluSession(
             email: email!,
@@ -163,13 +174,15 @@ final class LibreLinkUpSource implements GlucoseSource, AccountSource {
             userId: userId,
             token: renewed.token,
             expires: renewed.expires,
-            patientId: first.patientId,
-            patientName: first.firstName,
+            patientId: first.id,
+            patientName: first.name,
+            people: shared,
           );
           await session.write(store);
           _session = session;
           _cache = null;
           _pausedUntil = null;
+          _peopleAt = clock();
           _diagnostics.value = _diagnostics.value.copyWith(
             region: () => region,
             lastError: () => null,
@@ -187,7 +200,7 @@ final class LibreLinkUpSource implements GlucoseSource, AccountSource {
           }
           email = password = null;
           return LluTexts.done(
-            name: first.firstName,
+            name: first.name,
             readings: found,
             following: people.value.length,
           );
@@ -261,6 +274,70 @@ final class LibreLinkUpSource implements GlucoseSource, AccountSource {
         }
       },
     );
+  }
+
+  @override
+  Future<void> refreshPeople() async {
+    final at = _peopleAt;
+    if (_session == null ||
+        (at != null && clock().difference(at) < peopleCacheFor)) {
+      return;
+    }
+    final paused = _pausedUntil;
+    if (paused != null && clock().isBefore(paused)) return;
+    _peopleAt = clock();
+    final List<LluConnection> found;
+    try {
+      found = await _authed(api.connections);
+    } on SourceException catch (e) {
+      if (e.kind == SourceErrorKind.rateLimited) {
+        _pausedUntil ??= clock().add(rateLimitPause);
+      }
+      return;
+    } on LluFormatException {
+      return;
+    }
+    final session = _session;
+    if (session == null || found.isEmpty) return;
+    final people = sharedPeople(found);
+    final current = people.where((p) => p.id == session.patientId);
+    final next = session.copyWith(
+      people: people,
+      patientName: current.isEmpty ? null : current.first.name,
+    );
+    await next.write(store);
+    _session = next;
+  }
+
+  @override
+  Future<void> choosePerson(String personId) async {
+    final session = _session;
+    if (session == null) {
+      throw StateError('LibreLinkUp is not connected');
+    }
+    final matches = session.people.where((p) => p.id == personId);
+    if (matches.isEmpty) {
+      throw ArgumentError.value(personId, 'personId', 'not followed');
+    }
+    if (personId == session.patientId) return;
+    // A graph asked for the old person lands before the switch, never
+    // after it.
+    try {
+      await _inFlight;
+    } on Object {
+      // The next fetch, for the new person, reports its own errors.
+    }
+    final person = matches.first;
+    final next = (_session ?? session).copyWith(
+      patientId: person.id,
+      patientName: person.name,
+    );
+    await next.write(store);
+    _session = next;
+    _cache = null;
+    _newest = null;
+    _lastEmitted = null;
+    _diagnostics.value = _diagnostics.value.copyWith(newestReading: () => null);
   }
 
   /// Runs [call] with the session, signing in again once when the token
@@ -462,6 +539,7 @@ final class LibreLinkUpSource implements GlucoseSource, AccountSource {
     _newest = null;
     _lastEmitted = null;
     _pausedUntil = null;
+    _peopleAt = null;
     _diagnostics.value = _diagnostics.value.copyWith(
       region: () => null,
       newestReading: () => null,

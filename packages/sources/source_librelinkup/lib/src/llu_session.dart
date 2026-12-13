@@ -19,6 +19,7 @@ final class LluSession {
     required this.expires,
     required this.patientId,
     required this.patientName,
+    this.people = const [],
   });
 
   final String email;
@@ -30,6 +31,10 @@ final class LluSession {
   final String patientId;
   final String patientName;
 
+  /// Everyone the account follows, as last seen; [patientId] is one of
+  /// them. Empty in a session saved before the list was kept.
+  final List<SharedPerson> people;
+
   LluAuth get auth => LluAuth(region: region, token: token, userId: userId);
 
   LluSession copyWith({
@@ -37,6 +42,9 @@ final class LluSession {
     String? userId,
     String? token,
     DateTime? expires,
+    String? patientId,
+    String? patientName,
+    List<SharedPerson>? people,
   }) => LluSession(
     email: email,
     password: password,
@@ -44,8 +52,9 @@ final class LluSession {
     userId: userId ?? this.userId,
     token: token ?? this.token,
     expires: expires ?? this.expires,
-    patientId: patientId,
-    patientName: patientName,
+    patientId: patientId ?? this.patientId,
+    patientName: patientName ?? this.patientName,
+    people: people ?? this.people,
   );
 
   /// The one [SecretStore] key the session is kept under.
@@ -68,6 +77,13 @@ final class LluSession {
         ),
         patientId: m['patientId']! as String,
         patientName: (m['patientName'] as String?) ?? '',
+        people: [
+          for (final p in (m['people'] as List?) ?? const [])
+            SharedPerson(
+              id: (p as Map)['id']! as String,
+              name: (p['name'] as String?) ?? '',
+            ),
+        ],
       );
     } on Object {
       return null;
@@ -85,6 +101,9 @@ final class LluSession {
       'expires': expires.millisecondsSinceEpoch,
       'patientId': patientId,
       'patientName': patientName,
+      'people': [
+        for (final p in people) {'id': p.id, 'name': p.name},
+      ],
     }),
   );
 

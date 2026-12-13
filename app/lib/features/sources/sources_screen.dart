@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:steady_core/steady_core.dart' show SourceId, SourceState;
+import 'package:steady_core/steady_core.dart'
+    show SharedPerson, SourceAccount, SourceId, SourceState;
 import 'package:steady_features/steady_features.dart';
 import 'package:steady_ui/steady_ui.dart' hide SourceState;
 
@@ -15,8 +18,22 @@ import 'rows.dart';
 /// gaps next to it; and Sign Out. With no primary it offers the sources
 /// to connect. Apple Health is not in the list: it is connected on its
 /// own, from Settings ("Choose in Apple Health") or onboarding.
-class SourcesScreen extends StatelessWidget {
+class SourcesScreen extends StatefulWidget {
   const SourcesScreen({super.key});
+
+  @override
+  State<SourcesScreen> createState() => _SourcesScreenState();
+}
+
+class _SourcesScreenState extends State<SourcesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Someone may have started or stopped sharing since sign-in.
+    final cubit = context.read<SourcesCubit>();
+    final primary = cubit.state.primary;
+    if (primary != null) unawaited(cubit.refreshPeople(primary));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +77,11 @@ class SourcesScreen extends StatelessWidget {
       children: [
         if (primary != null) ...[
           _PrimaryGroup(row: primary, on: state.primaryOn, newest: newest),
+          if (primary.account case final account?
+              when account.canChoosePerson) ...[
+            gap,
+            _PeopleGroup(row: primary, account: account),
+          ],
           if (others.isNotEmpty) ...[
             gap,
             GroupedSection(
@@ -186,7 +208,9 @@ class _PrimaryGroup extends StatelessWidget {
             title: DataSourcesCopy.account,
             value: account.email,
           ),
-        if (account != null && account.sharedBy.isNotEmpty)
+        if (account != null &&
+            account.sharedBy.isNotEmpty &&
+            !account.canChoosePerson)
           ValueRow(
             key: const Key('sources.sharedBy'),
             title: DataSourcesCopy.sharedBy,
@@ -213,5 +237,62 @@ class _PrimaryGroup extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+/// Whose glucose to show, for an account that follows several people
+/// (LibreLinkUp): each person with a check on the one shown. Picking
+/// someone else asks first, since their readings replace the ones there.
+class _PeopleGroup extends StatelessWidget {
+  const _PeopleGroup({required this.row, required this.account});
+
+  final SourceRowState row;
+  final SourceAccount account;
+
+  @override
+  Widget build(BuildContext context) => GroupedSection(
+    key: const Key('sources.people'),
+    header: DataSourcesCopy.sharedBy,
+    footer: DataSourcesCopy.peopleFooter(account.people.length),
+    children: [
+      for (final p in account.people)
+        GroupedRow(
+          key: Key('sources.person.${p.id}'),
+          title: DataSourcesCopy.person(p.name),
+          selected: p.id == account.personId,
+          trailing: GroupedCheck(visible: p.id == account.personId),
+          onTap: p.id == account.personId ? null : () => _confirm(context, p),
+        ),
+    ],
+  );
+
+  Future<void> _confirm(BuildContext context, SharedPerson to) async {
+    final l = AppLocalizations.of(context);
+    final cubit = context.read<SourcesCubit>();
+    final ok = await showCupertinoModalPopup<bool>(
+      context: context,
+      builder: (popup) => CupertinoActionSheet(
+        message: Text(
+          DataSourcesCopy.choosePersonMessage(
+            source: row.name,
+            from: account.sharedBy,
+            to: to.name,
+          ),
+        ),
+        actions: [
+          CupertinoActionSheetAction(
+            key: const Key('sources.person.confirm'),
+            onPressed: () => Navigator.of(popup).pop(true),
+            child: Text(DataSourcesCopy.choosePersonAction(to.name)),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          key: const Key('sources.person.cancel'),
+          onPressed: () => Navigator.of(popup).pop(false),
+          child: Text(l.commonCancel),
+        ),
+      ),
+    );
+    if (ok ?? false) await cubit.choosePerson(row.id, to.id);
   }
 }

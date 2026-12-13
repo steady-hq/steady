@@ -155,6 +155,7 @@ final class SourcesCubit extends Cubit<SourcesState> {
     required this.settings,
     this.log,
     this.secondary = SourceId.health,
+    this.onPersonChosen,
   }) : super(
          SourcesState(
            rows: _rows(catalog, {}, null),
@@ -191,6 +192,11 @@ final class SourcesCubit extends Cubit<SourcesState> {
   /// The health store's source id; shown as secondary when the catalog
   /// has it.
   final SourceId secondary;
+
+  /// Runs after a source starts showing another person's glucose, to drop
+  /// the readings it stored for the one before and sync again (the app's
+  /// `ActiveSourceSync.restart`).
+  final Future<void> Function(SourceId id)? onPersonChosen;
   final _status = <SourceId, SourceStatus>{};
   SourceId? _active;
   bool _on = true;
@@ -293,6 +299,34 @@ final class SourcesCubit extends Cubit<SourcesState> {
       await flow.cancel();
     }
   }
+
+  /// Asks [id] again whom its account follows, so the person choice is
+  /// current. Quiet when it fails or the source has no such choice.
+  Future<void> refreshPeople(SourceId id) async {
+    if (_people(id) case final source?) {
+      await source.refreshPeople();
+      _emit();
+    }
+  }
+
+  /// Makes [id] show the glucose of [personId], one of the people its
+  /// account follows, then drops what it stored for the person before and
+  /// syncs again ([onPersonChosen]). Does nothing for the person already
+  /// shown.
+  Future<void> choosePerson(SourceId id, String personId) async {
+    final source = _people(id);
+    if (source == null || source.account?.personId == personId) return;
+    await source.choosePerson(personId);
+    log?.add('source', '$id: showing another followed person');
+    _emit();
+    await onPersonChosen?.call(id);
+  }
+
+  PersonChoiceSource? _people(SourceId id) =>
+      switch (catalog.byId(id)?.source) {
+        final PersonChoiceSource s => s,
+        _ => null,
+      };
 
   /// Turns the primary source off (no new readings, still signed in) or
   /// on again. Does nothing with no primary.

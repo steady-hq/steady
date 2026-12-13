@@ -56,6 +56,26 @@ abstract final class DataSourcesCopy {
   static const sharedBy = 'Shared by';
   static const status = 'Status';
 
+  /// A followed person in the "Shared by" choice; the service may give
+  /// no name.
+  static String person(String name) => name.isEmpty ? 'No name given' : name;
+
+  /// Under the "Shared by" choice, for an account that follows several.
+  static String peopleFooter(int count) =>
+      'This account follows $count people. Steady shows one at a time.';
+
+  /// The sheet before showing someone else's glucose.
+  static String choosePersonMessage({
+    required String source,
+    required String from,
+    required String to,
+  }) =>
+      'Steady removes ${from.isEmpty ? 'the current' : '$from’s'} $source '
+      'readings from this phone and brings in '
+      '${to.isEmpty ? 'the last 12 hours for the person you chose' : '$to’s last 12 hours'}.';
+  static String choosePersonAction(String name) =>
+      name.isEmpty ? 'Show This Person' : 'Show $name';
+
   /// "Updated 2 min ago": the status of a source that is reading.
   static String updated(String ago) => 'Updated $ago';
   static const signInAgainRow = 'Sign In Again';

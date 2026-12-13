@@ -73,8 +73,14 @@ void main() {
       await _signIn(s.source);
       expect(
         s.source.account,
-        const SourceAccount(email: 'follower@example.com', sharedBy: 'Alex'),
+        const SourceAccount(
+          email: 'follower@example.com',
+          sharedBy: 'Alex',
+          people: [SharedPerson(id: 'patient-1', name: 'Alex')],
+          personId: 'patient-1',
+        ),
       );
+      expect(s.source.account!.canChoosePerson, isFalse);
       final again = LibreLinkUpSource(
         client: s.server.client,
         clock: s.clock.call,
@@ -258,6 +264,7 @@ void main() {
       );
       expect(flow.current.body, contains('Sam'));
       expect(flow.current.body, contains('follows 2 people'));
+      expect(flow.current.body, contains('choose them under Shared by'));
       final graphs = s.server.requests.where((r) => r.path.endsWith('/graph'));
       expect(graphs.single.path, '/llu/connections/p1/graph');
     });
@@ -392,6 +399,152 @@ void main() {
         s.source.fetch(_now.subtract(const Duration(hours: 1)), _now),
         throwsA(isA<SourceException>()),
       );
+    });
+  });
+
+  group('followed people', () {
+    FakeLibreLinkUpServer twoPeople(FakeClock c) => FakeLibreLinkUpServer(
+      clock: c.call,
+      connections: [(id: 'p1', firstName: 'Sam'), (id: 'p2', firstName: 'Kim')],
+      valuesFor: {'p1': (_) => 100, 'p2': (_) => 200},
+    );
+    final window = TimeRange(
+      _now.subtract(const Duration(hours: 12)),
+      _now.add(const Duration(minutes: 1)),
+    );
+
+    test('lists everyone the account follows, the first one shown', () async {
+      final s = _setup(server: twoPeople);
+      await _signIn(s.source);
+      final account = s.source.account!;
+      expect(account.people, const [
+        SharedPerson(id: 'p1', name: 'Sam'),
+        SharedPerson(id: 'p2', name: 'Kim'),
+      ]);
+      expect(account.personId, 'p1');
+      expect(account.sharedBy, 'Sam');
+      expect(account.canChoosePerson, isTrue);
+      await s.source.dispose();
+    });
+
+    test('choosing someone else reads their glucose from then on', () async {
+      final s = _setup(server: twoPeople);
+      await _signIn(s.source);
+      final before = await s.source.fetch(window.start, window.end);
+      expect(before.map((r) => r.mgdl).toSet(), {100});
+
+      await s.source.choosePerson('p2');
+      expect(s.source.account!.personId, 'p2');
+      expect(s.source.account!.sharedBy, 'Kim');
+      // No cached graph of the person before.
+      final after = await s.source.fetch(window.start, window.end);
+      expect(after.map((r) => r.mgdl).toSet(), {200});
+      expect(s.server.requests.last.path, '/llu/connections/p2/graph');
+
+      // The live poll starts again for the new person.
+      final live = <GlucoseReading>[];
+      final sub = s.source.watch().listen(live.addAll);
+      await s.source.poll();
+      await pumpEventQueue();
+      expect(live, isNotEmpty);
+      expect(live.every((r) => r.mgdl == 200), isTrue);
+      await sub.cancel();
+
+      // The choice survives a restart.
+      final again = LibreLinkUpSource(
+        client: s.server.client,
+        clock: s.clock.call,
+        store: s.store,
+      );
+      await again.restore();
+      expect(again.account!.personId, 'p2');
+      expect(again.account!.people, hasLength(2));
+      await again.dispose();
+      await s.source.dispose();
+    });
+
+    test('choosing the person shown or a stranger changes nothing', () async {
+      final s = _setup(server: twoPeople);
+      await _signIn(s.source);
+      final requests = s.server.requests.length;
+      await s.source.choosePerson('p1');
+      expect(s.server.requests.length, requests);
+      await expectLater(s.source.choosePerson('p9'), throwsArgumentError);
+      expect(s.source.account!.personId, 'p1');
+      await s.source.dispose();
+    });
+
+    test(
+      'refreshPeople picks up a new person, at most every few minutes',
+      () async {
+        final clock = FakeClock(_now);
+        final connections = [(id: 'p1', firstName: 'Sam')];
+        final server = FakeLibreLinkUpServer(
+          clock: clock.call,
+          connections: connections,
+        );
+        final source = LibreLinkUpSource(
+          client: server.client,
+          clock: clock.call,
+          store: InMemorySecretStore(),
+        );
+        await _signIn(source);
+        expect(source.account!.canChoosePerson, isFalse);
+        connections.add((id: 'p2', firstName: 'Kim'));
+
+        await source.refreshPeople();
+        expect(source.account!.people, hasLength(1), reason: 'just signed in');
+
+        clock.advance(const Duration(minutes: 6));
+        await source.refreshPeople();
+        expect(source.account!.people, hasLength(2));
+        expect(source.account!.personId, 'p1');
+
+        // A failure keeps the list as it was.
+        clock.advance(const Duration(minutes: 6));
+        server.offline = true;
+        await source.refreshPeople();
+        expect(source.account!.people, hasLength(2));
+        await source.dispose();
+      },
+    );
+
+    test('two people with one first name are told apart by last name', () {
+      expect(
+        sharedPeople(const [
+          LluConnection(patientId: 'a', firstName: 'Sam', lastName: 'Lee'),
+          LluConnection(patientId: 'b', firstName: 'Sam', lastName: 'Park'),
+          LluConnection(patientId: 'c', firstName: 'Kim', lastName: 'Park'),
+        ]),
+        const [
+          SharedPerson(id: 'a', name: 'Sam Lee'),
+          SharedPerson(id: 'b', name: 'Sam Park'),
+          SharedPerson(id: 'c', name: 'Kim'),
+        ],
+      );
+    });
+
+    test('a session saved before people were kept still restores', () async {
+      final store = InMemorySecretStore();
+      await store.write(
+        LluSession.storeKey,
+        jsonEncode({
+          'email': 'follower@example.com',
+          'password': 'correct horse',
+          'region': 'eu',
+          'userId': 'u',
+          'token': 't',
+          'expires': _now.add(const Duration(days: 1)).millisecondsSinceEpoch,
+          'patientId': 'p1',
+          'patientName': 'Sam',
+        }),
+      );
+      final s = _setup(store: store);
+      await s.source.restore();
+      expect(s.source.account!.personId, 'p1');
+      expect(s.source.account!.people, isEmpty);
+      expect(s.source.account!.canChoosePerson, isFalse);
+      await s.source.dispose();
     });
   });
 

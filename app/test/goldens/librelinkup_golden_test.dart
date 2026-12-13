@@ -65,4 +65,63 @@ void main() {
     await tester.unmountApp();
     await source.dispose();
   });
+
+  testWidgets('an account that follows two people: choose who', (tester) async {
+    final clock = FakeClock(DateTime(2026, 11, 30, 9, 41));
+    final server = FakeLibreLinkUpServer(
+      clock: clock.call,
+      connections: [
+        (id: 'p-sam', firstName: 'Sam'),
+        (id: 'p-kim', firstName: 'Kim'),
+      ],
+      valuesFor: {
+        'p-sam': (m) => 100 + 15 * ((m ~/ 5) % 24 - 12).abs() / 12,
+        'p-kim': (m) => 150 + 40 * ((m ~/ 5) % 36 - 18).abs() / 18,
+      },
+    );
+    final source = LibreLinkUpSource(
+      client: server.client,
+      clock: clock.call,
+      store: InMemorySecretStore(),
+      pollEvery: const Duration(days: 1),
+    );
+    await usePhoneSurface(tester);
+    await tester.pumpSteadyApp(
+      dependencies: fakeDependencies(
+        now: clock(),
+        settings: onboarded,
+        extraSources: [libreLinkUpOption(source)],
+      ),
+    );
+    await tester.tapKey('tab.settings');
+    await tester.tapKey('settings.source');
+    await tester.tapKey('source.librelinkup');
+    await tester.enterText(input('email'), server.email);
+    await tester.enterText(input('password'), server.password);
+    await tester.tapKey('setup.action');
+    await shot(tester, 'librelinkup_done_two_people');
+
+    await tester.tapKey('setup.action');
+    await shot(tester, 'librelinkup_people');
+
+    await tester.tapKey('page.back');
+    await tester.tapKey('tab.home');
+    await shot(tester, 'librelinkup_home_first_person');
+
+    await tester.tapKey('tab.settings');
+    await tester.tapKey('settings.source');
+    await tester.tapKey('sources.person.p-kim');
+    await shot(tester, 'librelinkup_choose_person');
+
+    await tester.tapKey('sources.person.confirm');
+    await tester.pumpAndSettle();
+    await shot(tester, 'librelinkup_people_chosen');
+
+    await tester.tapKey('page.back');
+    await tester.tapKey('tab.home');
+    await tester.pumpAndSettle();
+    await shot(tester, 'librelinkup_home_second_person');
+    await tester.unmountApp();
+    await source.dispose();
+  });
 }

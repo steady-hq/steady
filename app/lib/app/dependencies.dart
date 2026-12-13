@@ -629,6 +629,11 @@ class AppDependencies {
     unawaited(updateContent());
   }
 
+  /// Starts [id] over after it began showing another followed person:
+  /// drops its stored readings and syncs it again (see
+  /// [ActiveSourceSync.restart]).
+  Future<void> restartSource(SourceId id) => _sync.restart(id);
+
   /// Fetches the active source, new workouts, sleep and steps again, e.g.
   /// on resume.
   Future<void> refresh() async {

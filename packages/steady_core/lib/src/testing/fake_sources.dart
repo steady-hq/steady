@@ -111,6 +111,83 @@ final class FakeGlucoseSource implements GlucoseSource {
   }
 }
 
+/// A [GlucoseSource] signed in to an account that follows several
+/// people, like LibreLinkUp: each person's readings come from their own
+/// [FakeGlucoseSource] in [byPerson], and [choosePerson] switches which
+/// one it reads.
+final class FakePeopleSource implements GlucoseSource, PersonChoiceSource {
+  FakePeopleSource({
+    this.id = SourceId.libreLinkUp,
+    this.email = 'follower@example.com',
+    required this.people,
+    required this.byPerson,
+    String? personId,
+  }) : _personId = personId ?? people.first.id;
+
+  @override
+  final SourceId id;
+  final String email;
+
+  /// Everyone the account follows; [refreshPeople] keeps it.
+  List<SharedPerson> people;
+
+  /// Each person's readings, by person id; their ids are set to [id].
+  final Map<String, FakeGlucoseSource> byPerson;
+  final _status = Latest<SourceStatus>(const SourceStatus.connected());
+  final _live = StreamController<List<GlucoseReading>>.broadcast();
+  String _personId;
+  int refreshCalls = 0;
+
+  FakeGlucoseSource get _current => byPerson[_personId]!;
+
+  @override
+  SourceCapabilities get capabilities =>
+      const SourceCapabilities(live: true, needsLogin: true);
+
+  @override
+  SourceAccount? get account => SourceAccount(
+    email: email,
+    sharedBy: people.firstWhere((p) => p.id == _personId).name,
+    people: people,
+    personId: _personId,
+  );
+
+  @override
+  Stream<SourceStatus> get status => _status.stream;
+
+  @override
+  Future<void> refreshPeople() async => refreshCalls++;
+
+  @override
+  Future<void> choosePerson(String personId) async {
+    if (!people.any((p) => p.id == personId)) {
+      throw ArgumentError.value(personId, 'personId', 'not followed');
+    }
+    _personId = personId;
+  }
+
+  /// Delivers [batch] as the live value of the person shown.
+  void emitLive(List<GlucoseReading> batch) => _live.add([
+    for (final r in batch) r.source == id ? r : r.copyWith(source: id),
+  ]);
+
+  @override
+  SourceSetupFlow createSetupFlow() => _current.createSetupFlow();
+
+  @override
+  Future<List<GlucoseReading>> fetch(DateTime from, DateTime to) async => [
+    for (final r in await _current.fetch(from, to))
+      r.source == id ? r : r.copyWith(source: id),
+  ];
+
+  @override
+  Stream<List<GlucoseReading>> watch() => _live.stream;
+
+  @override
+  Future<void> disconnect() async =>
+      _status.value = const SourceStatus.needsSetup();
+}
+
 /// An [ActivitySource] that returns the samples it was given.
 final class FakeActivitySource implements ActivitySource {
   FakeActivitySource({

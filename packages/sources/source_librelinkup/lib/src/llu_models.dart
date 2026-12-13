@@ -1,4 +1,5 @@
 import 'package:meta/meta.dart';
+import 'package:steady_core/steady_core.dart' show SharedPerson;
 
 import 'llu_mapping.dart';
 
@@ -173,11 +174,13 @@ final class LluConnection {
   const LluConnection({
     required this.patientId,
     required this.firstName,
+    this.lastName = '',
     this.current,
   });
 
   final String patientId;
   final String firstName;
+  final String lastName;
 
   /// The latest value, when the sensor has sent one.
   final LluMeasurement? current;
@@ -185,10 +188,12 @@ final class LluConnection {
   static LluConnection parse(Object? json, String field) {
     final m = _map(json, field);
     final first = m['firstName'];
+    final last = m['lastName'];
     final current = m['glucoseMeasurement'] ?? m['glucoseItem'];
     return LluConnection(
       patientId: _string(m['patientId'], '$field.patientId'),
       firstName: first is String ? first : '',
+      lastName: last is String ? last : '',
       current: current == null
           ? null
           : LluMeasurement.parse(current, '$field.glucoseMeasurement'),
@@ -229,4 +234,23 @@ LluGraph parseGraph(Object? data) {
         ? null
         : LluMeasurement.parse(current, 'data.connection.glucoseMeasurement'),
   );
+}
+
+/// The people an account follows, as Steady names them: the first name,
+/// or the full name where two share a first name. Service order is kept.
+List<SharedPerson> sharedPeople(List<LluConnection> connections) {
+  final firsts = <String, int>{};
+  for (final c in connections) {
+    final key = c.firstName.trim().toLowerCase();
+    firsts[key] = (firsts[key] ?? 0) + 1;
+  }
+  return [
+    for (final c in connections)
+      SharedPerson(
+        id: c.patientId,
+        name: (firsts[c.firstName.trim().toLowerCase()] ?? 0) > 1
+            ? '${c.firstName.trim()} ${c.lastName.trim()}'.trim()
+            : c.firstName.trim(),
+      ),
+  ];
 }

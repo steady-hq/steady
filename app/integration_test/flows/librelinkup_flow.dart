@@ -97,3 +97,81 @@ Future<void> connectLibreLinkUp(WidgetTester tester) async {
   await endApp(tester);
   await source.dispose();
 }
+
+/// An account that follows two people: Settings lists both under Shared
+/// by, and choosing the other one (after the sheet that says what goes)
+/// replaces the readings on Home with theirs.
+///
+/// Shared by `test/e2e/` and `integration_test/`.
+Future<void> chooseLibreLinkUpPerson(WidgetTester tester) async {
+  final clock = FakeClock(e2eNow);
+  final server = FakeLibreLinkUpServer(
+    clock: clock.call,
+    connections: [
+      (id: 'p-sam', firstName: 'Sam'),
+      (id: 'p-kim', firstName: 'Kim'),
+    ],
+    valuesFor: {'p-sam': (_) => 95, 'p-kim': (_) => 163},
+  );
+  final source = LibreLinkUpSource(
+    client: server.client,
+    clock: clock.call,
+    store: InMemorySecretStore(),
+    pollEvery: const Duration(days: 1),
+  );
+  await source.restore();
+  final deps = e2eDependencies(
+    clock: clock,
+    settings: const AppSettings(
+      disclaimerAccepted: true,
+      onboardingComplete: true,
+    ),
+    extraSources: [libreLinkUpOption(source)],
+  );
+  await startApp(tester, deps);
+
+  await tapKey(tester, 'tab.settings');
+  await tapKey(tester, 'settings.source');
+  await tapKey(tester, 'source.librelinkup');
+  Finder input(String key) => find.descendant(
+    of: find.byKey(Key('setup.field.$key')),
+    matching: find.byType(EditableText),
+  );
+  await tester.enterText(input('email'), server.email);
+  await tester.enterText(input('password'), server.password);
+  await tapKey(tester, 'setup.action');
+  expect(find.textContaining('follows 2 people'), findsOneWidget);
+  await tapKey(tester, 'setup.action');
+
+  // Both people, Sam (the first) checked.
+  expect(find.byKey(const Key('sources.people')), findsOneWidget);
+  expect(find.byKey(const Key('sources.sharedBy')), findsNothing);
+  await tapKey(tester, 'page.back');
+  await tapKey(tester, 'tab.home');
+  expect(find.text('95'), findsWidgets);
+  expect(find.text('163'), findsNothing);
+
+  await tapKey(tester, 'tab.settings');
+  await tapKey(tester, 'settings.source');
+  // Cancel keeps Sam.
+  await tapKey(tester, 'sources.person.p-kim');
+  expect(
+    find.textContaining('LibreLinkUp readings from this phone'),
+    findsOneWidget,
+  );
+  await tapKey(tester, 'sources.person.cancel');
+  expect(source.account!.personId, 'p-sam');
+
+  await tapKey(tester, 'sources.person.p-kim');
+  await tapKey(tester, 'sources.person.confirm');
+  await tester.pumpAndSettle();
+  expect(source.account!.personId, 'p-kim');
+  await tapKey(tester, 'page.back');
+  await tapKey(tester, 'tab.home');
+  await tester.pumpAndSettle();
+  expect(find.text('163'), findsWidgets);
+  expect(find.text('95'), findsNothing);
+
+  await endApp(tester);
+  await source.dispose();
+}

@@ -34,6 +34,7 @@ class _SteadyAppState extends State<SteadyApp> with WidgetsBindingObserver {
     catalog: deps.catalog,
     settings: deps.settings,
     log: deps.log,
+    onPersonChosen: deps.restartSource,
   );
 
   /// "Choose in Apple Health": the first time one sheet for everything

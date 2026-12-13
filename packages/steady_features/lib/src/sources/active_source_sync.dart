@@ -112,6 +112,18 @@ final class ActiveSourceSync {
     await Future.wait([?_primary?.refresh(), ?_secondary?.refresh()]);
   }
 
+  /// Starts [id] over after it began reading someone else's glucose
+  /// (another person a LibreLinkUp account follows): waits for work under
+  /// way, deletes every stored reading from it, forgets its sync cursor
+  /// and, while it is the primary, syncs it again from the start.
+  Future<void> restart(SourceId id) async {
+    await idle;
+    final gone = await readings.deleteSource(id);
+    await syncState.write(SyncState(source: id));
+    log?.add('sync', '$id: restarted, $gone readings deleted');
+    if (_current == id) await _primary?.refresh();
+  }
+
   Future<void> stop() async {
     final sub = _settingsSub;
     _settingsSub = null;

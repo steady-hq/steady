@@ -48,6 +48,11 @@ abstract interface class GlucoseRepository {
   /// anything cached from them. Returns how many readings were deleted.
   /// Emits on [changes] when it deleted any. See `GlucoseRetention`.
   Future<int> deleteBefore(DateTime cutoff);
+
+  /// Deletes every reading from [source], and anything cached from them.
+  /// Returns how many readings were deleted. Emits on [changes] when it
+  /// deleted any. For a source that now reads someone else's glucose.
+  Future<int> deleteSource(SourceId source);
 }
 
 /// Stored meals, activities and notes. Every implementation passes

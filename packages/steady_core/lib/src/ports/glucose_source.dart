@@ -150,11 +150,37 @@ abstract interface class GlucoseSource {
   Future<void> disconnect();
 }
 
+/// A person whose glucose an account follows (LibreLinkUp can follow
+/// several). [id] is the service's own id for them; [name] is what the
+/// service calls them, empty when it gave none.
+@immutable
+final class SharedPerson {
+  const SharedPerson({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SharedPerson && other.id == id && other.name == name;
+
+  @override
+  int get hashCode => Object.hash(id, name);
+
+  @override
+  String toString() => 'SharedPerson($id)';
+}
+
 /// The account a signed-in source reads with, for its settings page.
 /// Empty strings mean the service did not say.
 @immutable
 final class SourceAccount {
-  const SourceAccount({required this.email, this.sharedBy = ''});
+  const SourceAccount({
+    required this.email,
+    this.sharedBy = '',
+    this.people = const [],
+    this.personId,
+  });
 
   /// The email the source signed in with.
   final String email;
@@ -163,18 +189,55 @@ final class SourceAccount {
   /// when the service gave none.
   final String sharedBy;
 
+  /// Everyone the account follows, as last seen; empty for a source that
+  /// does not say.
+  final List<SharedPerson> people;
+
+  /// The id of the person in [people] whose glucose is shown.
+  final String? personId;
+
+  /// True when the account follows more than one person, so there is a
+  /// choice of whose glucose to show.
+  bool get canChoosePerson => people.length > 1;
+
   @override
   bool operator ==(Object other) =>
       other is SourceAccount &&
       other.email == email &&
-      other.sharedBy == sharedBy;
+      other.sharedBy == sharedBy &&
+      other.personId == personId &&
+      _samePeople(other.people, people);
 
   @override
-  int get hashCode => Object.hash(email, sharedBy);
+  int get hashCode =>
+      Object.hash(email, sharedBy, personId, Object.hashAll(people));
+}
+
+bool _samePeople(List<SharedPerson> a, List<SharedPerson> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 /// A [GlucoseSource] that signs in to an account and can say which.
 abstract interface class AccountSource {
   /// The signed-in account; null while signed out.
   SourceAccount? get account;
+}
+
+/// An [AccountSource] whose account can follow several people, one of
+/// whom is shown at a time.
+abstract interface class PersonChoiceSource implements AccountSource {
+  /// Asks the service again whom the account follows, so
+  /// [SourceAccount.people] is current. Failures are quiet: the list
+  /// stays as it was.
+  Future<void> refreshPeople();
+
+  /// Shows the glucose of the person with [personId] from now on. Readings
+  /// already delivered were someone else's: the caller drops them and
+  /// syncs again. Throws [ArgumentError] for an id not in
+  /// [SourceAccount.people].
+  Future<void> choosePerson(String personId);
 }

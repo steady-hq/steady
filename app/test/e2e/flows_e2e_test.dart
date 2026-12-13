@@ -48,6 +48,10 @@ void main() {
   testWidgets('switch feature flags', onPhone(switchFeatureFlags));
   testWidgets('connect LibreLinkUp', onPhone(connectLibreLinkUp));
   testWidgets(
+    'choose the followed LibreLinkUp person',
+    onPhone(chooseLibreLinkUpPerson),
+  );
+  testWidgets(
     'glucose source and Apple Health',
     onPhone(glucoseSourceAndAppleHealth),
   );

@@ -19,7 +19,7 @@ typedef FakeLluRequest = ({
 ///
 /// The account lives in [region]; a sign-in on the global host is
 /// redirected there, as the real service does. Glucose comes from
-/// [valueAt] every five minutes for the last 12 hours before the clock,
+/// [valueAt] (or the person's entry in [valuesFor]) every five minutes for the last 12 hours before the clock,
 /// plus a current value at the clock's minute.
 final class FakeLibreLinkUpServer {
   FakeLibreLinkUpServer({
@@ -30,6 +30,8 @@ final class FakeLibreLinkUpServer {
     List<String> pendingSteps = const [],
     List<({String id, String firstName})>? connections,
     double Function(int minutesAgo)? valueAt,
+    this.valuesFor = const {},
+    this.lastNames = const {},
     this.tokenLifetime = const Duration(days: 180),
   }) : pendingSteps = [...pendingSteps],
        connections = connections ?? [(id: 'patient-1', firstName: 'Alex')],
@@ -46,6 +48,13 @@ final class FakeLibreLinkUpServer {
   final List<String> pendingSteps;
   final List<({String id, String firstName})> connections;
   final double Function(int minutesAgo) valueAt;
+
+  /// Glucose per followed person (by id), for accounts that follow
+  /// several; anyone missing gets [valueAt].
+  final Map<String, double Function(int minutesAgo)> valuesFor;
+
+  /// Last names by person id; anyone missing is "Sample".
+  final Map<String, String> lastNames;
   final Duration tokenLifetime;
 
   static const userId = 'user-7f3a';
@@ -124,10 +133,14 @@ final class FakeLibreLinkUpServer {
             {
               'patientId': c.id,
               'firstName': c.firstName,
-              'lastName': 'Sample',
+              'lastName': lastNames[c.id] ?? 'Sample',
               'targetLow': 70,
               'targetHigh': 180,
-              'glucoseMeasurement': _measurement(_minute(), current: true),
+              'glucoseMeasurement': _measurement(
+                _minute(),
+                c.id,
+                current: true,
+              ),
             },
         ],
         'ticket': _ticket(_rotate(token)),
@@ -150,10 +163,10 @@ final class FakeLibreLinkUpServer {
         'data': {
           'connection': {
             'patientId': id,
-            'glucoseMeasurement': _measurement(_minute(), current: true),
+            'glucoseMeasurement': _measurement(_minute(), id, current: true),
           },
           'activeSensors': [],
-          'graphData': [for (final t in _historyTimes()) _measurement(t)],
+          'graphData': [for (final t in _historyTimes()) _measurement(t, id)],
         },
         'ticket': _ticket(_rotate(token)),
       });
@@ -265,9 +278,13 @@ final class FakeLibreLinkUpServer {
     }
   }
 
-  Map<String, Object?> _measurement(DateTime t, {bool current = false}) {
+  Map<String, Object?> _measurement(
+    DateTime t,
+    String patientId, {
+    bool current = false,
+  }) {
     final minutesAgo = _minute().difference(t).inMinutes;
-    final value = valueAt(minutesAgo);
+    final value = (valuesFor[patientId] ?? valueAt)(minutesAgo);
     return {
       'FactoryTimestamp': formatFactoryTimestamp(t),
       'Timestamp': formatFactoryTimestamp(t.add(const Duration(hours: 1))),

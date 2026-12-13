@@ -104,13 +104,13 @@ abstract final class LluTexts {
     required int readings,
     required int following,
   }) {
-    final who = name.isEmpty ? 'the first person' : name;
     final found = readings > 0
         ? 'Found $readings readings from the last 12 hours.'
         : 'No readings from the last 12 hours yet. Check that the sensor '
               'app is running and sharing.';
     final more = following > 1
-        ? ' This account follows $following people; Steady shows $who.'
+        ? ' This account follows $following people; to show someone '
+              'else, choose them under Shared by.'
         : '';
     return SetupDone(
       title: 'Connected to LibreLinkUp',

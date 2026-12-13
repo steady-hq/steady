@@ -83,6 +83,10 @@ void main() {
   testWidgets('send feedback and report an issue', sendFeedbackAndReportIssue);
   testWidgets('switch feature flags', switchFeatureFlags);
   testWidgets('connect LibreLinkUp', connectLibreLinkUp);
+  testWidgets(
+    'choose the followed LibreLinkUp person',
+    chooseLibreLinkUpPerson,
+  );
   testWidgets('glucose source and Apple Health', glucoseSourceAndAppleHealth);
 
   // Device only: the real plugin answers on this phone or emulator. No

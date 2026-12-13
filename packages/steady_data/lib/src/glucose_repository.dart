@@ -277,6 +277,39 @@ final class SqlGlucoseRepository implements GlucoseRepository {
     return gone.$1;
   }
 
+  @override
+  Future<int> deleteSource(SourceId source) async {
+    final gone = await _db.transaction(() async {
+      final row = await _db
+          .customSelect(
+            'SELECT count(*) AS n, min(time) AS a, max(time) AS b '
+            'FROM readings WHERE source = ?',
+            variables: [Variable(source.value)],
+          )
+          .getSingle();
+      final n = row.read<int>('n');
+      if (n == 0) return null;
+      final span = TimeRange.covering([
+        decodeTime(row.read<int>('a')),
+        decodeTime(row.read<int>('b')),
+      ]);
+      await _db.customStatement('DELETE FROM readings WHERE source = ?', [
+        source.value,
+      ]);
+      await _db.customStatement(
+        'DELETE FROM reading_levels WHERE day >= ? AND day <= ?',
+        [
+          _dayIndex(span.start.subtract(_margin)),
+          _dayIndex(span.end.add(_margin)),
+        ],
+      );
+      return (n, span);
+    });
+    if (gone == null) return 0;
+    _changes.add(gone.$2);
+    return gone.$1;
+  }
+
   /// Closes the change stream. The database is closed by its owner.
   Future<void> close() => _changes.close();
 

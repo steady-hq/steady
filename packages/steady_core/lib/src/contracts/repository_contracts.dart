@@ -166,6 +166,43 @@ void glucoseRepositoryContract({
       await sub.cancel();
     });
 
+    test('deleteSource drops one source and keeps the others', () async {
+      await repo.upsert([
+        for (var h = 0; h < 48; h++)
+          GlucoseReading(
+            time: _t0.add(Duration(hours: h)),
+            mgdl: 100 + h.toDouble(),
+            source: h.isEven ? SourceId.health : SourceId.libreLinkUp,
+          ),
+      ]);
+      final from = DateTime.utc(2026, 3, 1), to = from.add(Duration(days: 3));
+      // Where both have a reading the primary wins, so fill the coarser
+      // levels with LibreLinkUp in them first.
+      expect(
+        (await repo.range(from, to, resolution: Resolution.oneHour)).length,
+        48,
+      );
+      final events = <TimeRange>[];
+      final sub = repo.changes.listen(events.add);
+
+      expect(await repo.deleteSource(SourceId.libreLinkUp), 24);
+      expect(await repo.raw(from, to, source: SourceId.libreLinkUp), isEmpty);
+      expect((await repo.raw(from, to)).length, 24);
+      final hourly = await repo.range(from, to, resolution: Resolution.oneHour);
+      expect(hourly.length, 24);
+      expect(hourly.readings.every((r) => r.source == SourceId.health), isTrue);
+      expect((await repo.latest())!.source, SourceId.health);
+      await pumpEventQueue();
+      expect(events, hasLength(1));
+      expect(events.single.contains(_t0.add(Duration(hours: 1))), isTrue);
+      expect(events.single.contains(_t0.add(Duration(hours: 47))), isTrue);
+
+      expect(await repo.deleteSource(SourceId.libreLinkUp), 0);
+      await pumpEventQueue();
+      expect(events, hasLength(1), reason: 'nothing to delete');
+      await sub.cancel();
+    });
+
     test(
       'changes reports the span of what changed, and only real changes',
       () async {

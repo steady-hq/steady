@@ -108,6 +108,21 @@ final class InMemoryGlucoseRepository implements GlucoseRepository {
     _changes.add(TimeRange.covering([for (final r in gone) r.time]));
     return gone.length;
   }
+
+  @override
+  Future<int> deleteSource(SourceId source) async {
+    final gone = [
+      for (final r in _store.values)
+        if (r.source == source) r,
+    ];
+    if (gone.isEmpty) return 0;
+    for (final r in gone) {
+      _store.remove(_key(r));
+    }
+    _resolved = null;
+    _changes.add(TimeRange.covering([for (final r in gone) r.time]));
+    return gone.length;
+  }
 }
 
 final class InMemoryLogRepository implements LogRepository {
