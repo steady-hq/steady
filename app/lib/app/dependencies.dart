@@ -252,7 +252,8 @@ class AppDependencies {
 
   /// Sample data, connected and past onboarding.
   ///
-  /// The log holds meals that match the sample curve. [startRoutes] opens
+  /// The log holds meals that match the sample curve, and the nights'
+  /// sleep is there as if imported from a health store. [startRoutes] opens
   /// a screen at launch (screenshots).
   factory AppDependencies.demo({
     Clock clock = systemClock,
@@ -275,7 +276,11 @@ class AppDependencies {
       ),
       readings: InMemoryGlucoseRepository(),
       logs: InMemoryLogRepository(entries: demoMealLog(demo.model, clock())),
-      activity: InMemoryActivityRepository(),
+      // Sleep as a health store would share it, so the sleep shading,
+      // the night's row and the Insights sleep line show too.
+      activity: InMemoryActivityRepository(
+        samples: demoSleepLog(demo.model, clock()),
+      ),
       syncState: InMemorySyncStateStore(),
       startRoutes: startRoutes,
       // The widgets show the sample curve too, to try them without a

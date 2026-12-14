@@ -349,7 +349,7 @@ void main() {
     await tester.unmountApp();
   });
 
-  testWidgets('demo mode logs meals and can open at a given screen', (
+  testWidgets('demo mode logs meals and sleep and can open at a given screen', (
     tester,
   ) async {
     final now = DateTime(2026, 11, 30, 18, 40);
@@ -362,6 +362,12 @@ void main() {
       now,
     );
     expect(meals.whereType<MealEntry>().length, greaterThan(30));
+    final sleep = await deps.activity.range(
+      now.subtract(const Duration(days: 14)),
+      now,
+      kind: ActivitySampleKind.sleep,
+    );
+    expect(sleepSessions(sleep).length, greaterThanOrEqualTo(13));
     await tester.pumpSteadyApp(dependencies: deps);
     await tester.pumpAndSettle();
     expect(find.byType(TargetRangeScreen), findsOneWidget);

@@ -55,6 +55,34 @@ final class DemoModel {
 
   /// Minute of the local day of meal [index], or null when the snack is
   /// skipped that day.
+  /// The night that ends on the morning of local day [day], as the
+  /// stretches asleep in minutes after that day's local midnight (bedtime
+  /// is negative, the evening before), oldest first. The short awake
+  /// spells in between are left out, the way Apple Health and Health
+  /// Connect write a night.
+  ///
+  /// Bedtime falls between about 22:45 and 23:45, waking between 6:00
+  /// and 7:00 (before breakfast), with up to two brief awakenings.
+  List<(double, double)> sleepBefore(int day) {
+    final bed = -75 + 60 * _unit(day, 30);
+    final wake = 6 * 60 + 60 * _unit(day, 31);
+    final wakings = (_unit(day, 32) * 3).floor();
+    final out = <(double, double)>[];
+    var start = bed;
+    for (var i = 1; i <= wakings; i++) {
+      // Spread the awakenings through the night, each 5 to 20 minutes.
+      final at =
+          bed +
+          (wake - bed) *
+              (i / (wakings + 1) + 0.08 * (_unit(day, 33 + i) - 0.5));
+      final awake = 5 + 15 * _unit(day, 36 + i);
+      out.add((start, at));
+      start = at + awake;
+    }
+    out.add((start, wake));
+    return out;
+  }
+
   double? _mealMinute(int day, int index) => switch (index) {
     0 => 7 * 60 + 15 + 60 * _unit(day, 1),
     1 => 12 * 60 + 60 * _unit(day, 2),
