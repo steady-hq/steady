@@ -90,8 +90,8 @@
   "rangeHigh": "High",
   "rangeLower": "Lower",
   "rangeRaise": "Raise",
-  "rangeReset": "Use the standard range",
-  "rangeFooter": "The chart, stats, rises, insights and day score all use these limits. Agree any change with your care team.",
+  "rangeReset": "Reset to Standard",
+  "rangeFooter": "The chart, stats, rises, insights and day score all use these limits. A care team can help choose them.",
   "rangeAboutLabel": "Where these ranges come from",
 
   "diagnosticsTitle": "Diagnostics",

@@ -81,7 +81,11 @@ void main() {
     expect(text, isNot(matches(RegExp(r'\b(should|must)\b'))));
     expect(
       [for (final l in d.links) l.url],
-      [RangeCopy.consensusUrl, RangeCopy.shahUrl, RangeCopy.niddkCgmUrl],
+      [
+        RangeCopy.consensusUrl,
+        RangeCopy.shahUrl,
+        RangeCopy.medlinePlusGlucoseUrl,
+      ],
     );
     for (final l in d.links) {
       expect(l.url, startsWith('https://'));

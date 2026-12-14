@@ -12,8 +12,8 @@ import '../helpers/fakes.dart';
 import '../helpers/pump_app.dart';
 
 const _source = SnackSource(
-  label: 'NIDDK: Continuous Glucose Monitoring',
-  url: 'https://www.niddk.nih.gov/health-information/diabetes',
+  label: 'MedlinePlus: Blood Glucose',
+  url: 'https://medlineplus.gov/bloodglucose.html',
 );
 
 List<Snack> _snacks() => [

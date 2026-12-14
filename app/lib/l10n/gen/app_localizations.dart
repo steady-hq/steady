@@ -571,13 +571,13 @@ abstract class AppLocalizations {
   /// No description provided for @rangeReset.
   ///
   /// In en, this message translates to:
-  /// **'Use the standard range'**
+  /// **'Reset to Standard'**
   String get rangeReset;
 
   /// No description provided for @rangeFooter.
   ///
   /// In en, this message translates to:
-  /// **'The chart, stats, rises, insights and day score all use these limits. Agree any change with your care team.'**
+  /// **'The chart, stats, rises, insights and day score all use these limits. A care team can help choose them.'**
   String get rangeFooter;
 
   /// No description provided for @rangeAboutLabel.

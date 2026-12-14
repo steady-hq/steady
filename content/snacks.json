@@ -1,13 +1,8 @@
 {
   "schemaVersion": 1,
-  "contentVersion": 1,
+  "contentVersion": 2,
   "contentLanguage": "en",
   "sources": {
-    "niddk_cgm": {
-      "name": "NIDDK",
-      "title": "Continuous Glucose Monitoring",
-      "url": "https://www.niddk.nih.gov/health-information/diabetes/overview/managing-diabetes/continuous-glucose-monitoring"
-    },
     "cdc_activity": {
       "name": "CDC",
       "title": "Adult Activity: An Overview",
@@ -37,6 +32,11 @@
       "name": "MedlinePlus (NLM)",
       "title": "Carbohydrates",
       "url": "https://medlineplus.gov/carbohydrates.html"
+    },
+    "consensus_tir": {
+      "name": "PubMed Central (NLM)",
+      "title": "Clinical Targets for Continuous Glucose Monitoring Data Interpretation",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6973648/"
     }
   },
   "snacks": [
@@ -56,7 +56,7 @@
       "body": "A continuous glucose monitor does not sample blood. A small filament sits just under the skin and reads glucose in the fluid around your cells, then a transmitter sends the number to your phone every minute or few minutes.\n\nBecause it measures that fluid rather than a fingertip drop, the two numbers can differ a little, especially when glucose is changing quickly.",
       "takeaway": "Sensor and fingerstick numbers can differ, most when glucose is moving fast.",
       "triggers": ["first_week"],
-      "sourceIds": ["niddk_cgm"]
+      "sourceIds": ["medlineplus_glucose"]
     },
     {
       "id": "sensor-lag",
@@ -65,7 +65,7 @@
       "body": "Glucose reaches the fluid under your skin a few minutes after it shows up in your blood. That delay is why a sensor can look calm for a moment while a meal or a walk is already changing things.\n\nThe trend arrow helps here. It shows which way your readings have been heading, not only where they are right now.",
       "takeaway": "The arrow shows direction, which matters as much as the value.",
       "triggers": ["first_week", "after_meal_spike"],
-      "sourceIds": ["niddk_cgm"]
+      "sourceIds": ["medlineplus_glucose"]
     },
     {
       "id": "warmup-and-gaps",
@@ -74,7 +74,7 @@
       "body": "A new sensor needs a warm-up period before it shows readings, and signal can drop out when the phone is out of range or the sensor is pressed on during sleep.\n\nGaps in the chart do not mean something is wrong with you. Steady shows them as gaps instead of guessing what happened in between.",
       "takeaway": "A gap is missing data, not a hidden low or high.",
       "triggers": ["no_data", "first_week"],
-      "sourceIds": ["niddk_cgm"]
+      "sourceIds": ["medlineplus_glucose"]
     },
     {
       "id": "time-in-range",
@@ -83,7 +83,7 @@
       "body": "Time in range is the share of the day your readings stay inside a target band. A commonly used band for CGM data is 70 to 180 mg/dL (3.9 to 10.0 mmol/L), but your own care team may set a different one.\n\nIt shows how the whole day went, which a single reading cannot.",
       "takeaway": "One number shows a moment. Time in range shows the day.",
       "triggers": ["first_week", "weekly_summary"],
-      "sourceIds": ["niddk_cgm"]
+      "sourceIds": ["consensus_tir", "medlineplus_glucose"]
     },
     {
       "id": "everyone-is-different",
@@ -92,7 +92,7 @@
       "body": "The same breakfast can lift one person's glucose a lot and another's only a little. Sleep, stress, recent activity and even the time of day all change the response.\n\nThat is why comparing your own days with each other tells you more than comparing yourself with anyone else's chart.",
       "takeaway": "Your own past days say more than other people's charts.",
       "triggers": ["after_meal_spike", "high_variability"],
-      "sourceIds": ["niddk_cgm", "medlineplus_glucose"]
+      "sourceIds": ["medlineplus_glucose"]
     },
     {
       "id": "meal-spikes",
@@ -119,7 +119,7 @@
       "body": "When you log a meal, Steady follows your readings for the next few hours. The meal card shows where glucose started, how high it went, how long that took and how long it took to come back.\n\nIt describes what happened, not whether the meal was good or not. Many things besides food, such as sleep, stress and activity, shape the same curve.",
       "takeaway": "A meal card describes what your glucose did after a meal, nothing more.",
       "triggers": ["after_meal_spike"],
-      "sourceIds": ["niddk_cgm", "medlineplus_carbs"]
+      "sourceIds": ["medlineplus_glucose", "medlineplus_carbs"]
     },
     {
       "id": "pairing-foods",
@@ -155,7 +155,7 @@
       "body": "Glucose responses can differ across the day. Many people find the same meal gives a bigger rise late in the evening than at midday.\n\nSteady lets you compare meal cards from different times of day. If a pattern stands out, it can be useful to bring to your care team.",
       "takeaway": "The same meal can look different at different times of day.",
       "triggers": ["after_meal_spike", "overnight_high"],
-      "sourceIds": ["medlineplus_glucose", "niddk_cgm"]
+      "sourceIds": ["medlineplus_glucose"]
     },
     {
       "id": "walk-after-meals",
@@ -218,7 +218,7 @@
       "body": "Overnight, your body is not digesting a meal or moving about, so the line is usually flatter than in the day. A steady overnight stretch is a useful baseline to know.\n\nA rise that starts a few hours after a late or large dinner is common. If the overnight line often surprises you, it is something a care team can look at with you.",
       "takeaway": "Your overnight line is a quiet baseline worth knowing.",
       "triggers": ["overnight_high"],
-      "sourceIds": ["niddk_cgm", "medlineplus_glucose"]
+      "sourceIds": ["medlineplus_glucose"]
     },
     {
       "id": "dawn-rise",
@@ -281,7 +281,7 @@
       "body": "Lows can happen at night without waking you. If you take medicine that can cause low glucose, a sensor is one way to notice them, but Steady does not sound alarms and is not a safety device.\n\nLow readings overnight are useful for a care team to know about, since they may change your plan.",
       "takeaway": "Overnight lows are useful information for a care team.",
       "triggers": ["overnight_low", "low_reading"],
-      "sourceIds": ["medlineplus_glucose", "niddk_cgm"]
+      "sourceIds": ["medlineplus_glucose"]
     },
     {
       "id": "variability",
@@ -290,7 +290,7 @@
       "body": "Two days can share the same average and still feel very different. One has a calm line, the other swings up and down. Variability measures that swing, and many people find a calmer line easier to live with.\n\nSteady shows it next to your average so you can see the whole picture.",
       "takeaway": "The shape of the line matters, not only its average.",
       "triggers": ["high_variability", "weekly_summary"],
-      "sourceIds": ["niddk_cgm"]
+      "sourceIds": ["medlineplus_glucose"]
     },
     {
       "id": "alcohol",
@@ -308,7 +308,7 @@
       "body": "Some lab blood tests reflect your average glucose over the past few months. A sensor shows what happens hour by hour.\n\nTwo people can share the same long-term average and have very different days, with steady readings or big swings. The sensor shows that daily shape, and lab results give the long view. Your care team can explain how the two fit together for you.",
       "takeaway": "A lab test gives the long view. Your sensor shows the daily shape behind it.",
       "triggers": ["weekly_summary", "high_variability"],
-      "sourceIds": ["niddk_cgm", "medlineplus_glucose"]
+      "sourceIds": ["medlineplus_glucose"]
     },
     {
       "id": "gmi",
@@ -317,7 +317,7 @@
       "body": "GMI, the glucose management indicator, turns your average sensor glucose from the last two weeks into a single percentage using a published formula.\n\nIt is an estimate from sensor data, so a lab test can give a different number. That gap is normal and does not mean either number is wrong. Steady shows GMI for information only.",
       "takeaway": "GMI is an estimate from your sensor, and a lab number can differ.",
       "triggers": ["weekly_summary"],
-      "sourceIds": ["niddk_cgm"]
+      "sourceIds": ["medlineplus_glucose"]
     },
     {
       "id": "appointment-prep",
@@ -326,7 +326,7 @@
       "body": "A weekly summary and a few days of charts give your care team far more to work with than memory alone. A note on anything that stood out, such as a rough night, a travel day or a new routine, adds context.\n\nThe weekly summary in Steady can be shared as a PDF for this. Your care team decides what the numbers mean for you.",
       "takeaway": "A shared summary makes a short appointment more useful.",
       "triggers": ["weekly_summary"],
-      "sourceIds": ["niddk_cgm"]
+      "sourceIds": ["medlineplus_glucose"]
     },
     {
       "id": "small-steps",
@@ -336,6 +336,33 @@
       "takeaway": "One change at a time makes the chart easier to read.",
       "triggers": ["weekly_summary", "first_week"],
       "sourceIds": ["dga", "pag"]
+    },
+    {
+      "id": "lab-average-and-sensor",
+      "title": "Your sensor and a lab average",
+      "topic": "appointments",
+      "body": "Some clinics run a blood test that reflects your average glucose over roughly the past two to three months. A sensor shows what happens hour by hour.\n\nTwo people can share the same lab average and have very different days, with steady readings or big swings. The sensor shows that shape, and the lab test gives the long view. Both are useful to bring to an appointment.",
+      "takeaway": "A lab test gives the long average. Your sensor shows the daily shape behind it.",
+      "triggers": ["weekly_summary", "high_variability"],
+      "sourceIds": ["medlineplus_glucose"]
+    },
+    {
+      "id": "estimated-lab-average",
+      "title": "What an estimated lab average means",
+      "topic": "appointments",
+      "body": "Some apps turn your average sensor glucose into an estimate of that three-month lab result, often called GMI (glucose management indicator). It is a calculation from recent readings, so it can differ from the lab number.\n\nThat gap is common and does not mean either number is wrong. The estimate is a starting point for a conversation with your care team, not a replacement for the lab test.",
+      "takeaway": "An estimate from your sensor can differ from your lab result, and that is common.",
+      "triggers": ["weekly_summary"],
+      "sourceIds": ["medlineplus_glucose"]
+    },
+    {
+      "id": "why-glucose-stays-up",
+      "title": "Why glucose can stay up longer",
+      "topic": "highs",
+      "body": "After a meal, a hormone made in the pancreas helps glucose move from the blood into cells. In some bodies the cells respond to that signal less strongly, and over time the pancreas may make less of it.\n\nThen glucose stays in the blood longer after eating, and rises can look taller or slower to settle. Movement, sleep and stress change how strongly cells respond, which is why the same meal can look different from day to day.",
+      "takeaway": "How cells respond to glucose changes with daily life, and a sensor makes that visible.",
+      "triggers": ["first_week", "after_meal_spike"],
+      "sourceIds": ["medlineplus_glucose", "medlineplus_carbs"]
     }
   ]
 }

@@ -116,7 +116,7 @@ final class RangeCopy {
         'Tight, ${_span(tight)}, is a reference, not a goal. In a 2019 '
             'study, 153 adults with typical glucose wore a CGM and spent a median '
             'of 96% of the day in that band.',
-        'Custom uses limits you set. Agree any change with your care team.',
+        'Custom uses limits you set. A care team can help choose them.',
       ],
       links: const [
         (
@@ -131,7 +131,7 @@ final class RangeCopy {
               'Endocrinol Metab 2019)',
           url: shahUrl,
         ),
-        (label: 'Continuous Glucose Monitoring (NIDDK)', url: niddkCgmUrl),
+        (label: 'Blood Glucose (MedlinePlus)', url: medlinePlusGlucoseUrl),
       ],
     );
   }
@@ -139,7 +139,6 @@ final class RangeCopy {
   static const consensusUrl =
       'https://pmc.ncbi.nlm.nih.gov/articles/PMC6973648/';
   static const shahUrl = 'https://doi.org/10.1210/jc.2018-02763';
-  static const niddkCgmUrl =
-      'https://www.niddk.nih.gov/health-information/diabetes/overview/'
-      'managing-diabetes/continuous-glucose-monitoring';
+  static const medlinePlusGlucoseUrl =
+      'https://medlineplus.gov/bloodglucose.html';
 }

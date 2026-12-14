@@ -266,11 +266,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rangeRaise => 'Raise';
 
   @override
-  String get rangeReset => 'Use the standard range';
+  String get rangeReset => 'Reset to Standard';
 
   @override
   String get rangeFooter =>
-      'The chart, stats, rises, insights and day score all use these limits. Agree any change with your care team.';
+      'The chart, stats, rises, insights and day score all use these limits. A care team can help choose them.';
 
   @override
   String get rangeAboutLabel => 'Where these ranges come from';

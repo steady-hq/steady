@@ -10,7 +10,7 @@ general guidance published by US government agencies. Each snack carries
 
 | Id | Publisher | Page | License |
 | --- | --- | --- | --- |
-| `niddk_cgm` | NIDDK (NIH) | health-information page on niddk.nih.gov | US government work, public domain; NIH asks for credit and no implied endorsement |
+| `consensus_tir` | PubMed Central (National Library of Medicine, NIH) | open-access article on pmc.ncbi.nlm.nih.gov | We link and restate in our own words; no text copied; no implied endorsement |
 | `medlineplus_glucose`, `medlineplus_carbs` | MedlinePlus (National Library of Medicine, NIH) | health topic pages on medlineplus.gov | We link and restate in our own words; no text copied; no implied endorsement |
 | `cdc_activity`, `cdc_sleep` | CDC | pages on cdc.gov | US government work, public domain; no logo use, no implied endorsement |
 | `dga` | USDA and HHS | Dietary Guidelines for Americans | US government work, public domain |
