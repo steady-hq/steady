@@ -32,7 +32,7 @@ void main() {
       find.textContaining(RegExp(r'^Day score · from \d+ h of readings$')),
       findsOneWidget,
     );
-    expect(find.textContaining('Time in range '), findsOneWidget);
+    expect(find.textContaining(RegExp('^Time.in.range')), findsOneWidget);
     final chart = tester.widget<GlucoseChart>(find.byType(GlucoseChart));
     expect(chart.window.duration, const Duration(hours: 12));
     expect(chart.series.isEmpty, isFalse);

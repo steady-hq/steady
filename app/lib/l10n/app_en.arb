@@ -13,17 +13,15 @@
 
   "welcomeTitle": "Steady",
   "welcomeTagline": "Your glucose, next to your day.",
-  "welcomeBody": "See what your sensor already measures alongside meals, activity and sleep, in plain language.",
   "welcomeStart": "Get started",
   "welcomeFootnote": "Free and open source. No account. Your data stays on this phone.",
 
-  "tourTitle": "What you will see",
   "tourDayTitle": "Your day at a glance",
   "tourDayBody": "The current reading and its trend, on a chart you can scroll back through every day.",
   "tourLogTitle": "What happened around it",
   "tourLogBody": "Log meals, activity and notes in a few taps and see them on the curve.",
   "tourInsightsTitle": "Patterns over weeks",
-  "tourInsightsBody": "Time in range, your typical day and a report you can share as a PDF.",
+  "tourInsightsBody": "Time in range week by week, your typical day, and a report you can share as a PDF.",
   "tourReadsTitle": "Short reads when they fit",
   "tourReadsBody": "Plain-language notes from public health sources, offered when your day shows what they are about.",
 

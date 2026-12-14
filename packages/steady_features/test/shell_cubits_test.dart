@@ -73,16 +73,14 @@ void main() {
 
   group('OnboardingCubit', () {
     test(
-      'walks welcome, tour, disclaimer, units, source and saves choices',
+      'walks welcome, disclaimer, units, source and saves choices',
       () async {
         final store = InMemorySettingsStore();
         final c = OnboardingCubit(store: store);
         expect(c.state.step, OnboardingStep.welcome);
         c.start();
-        expect(c.state.step, OnboardingStep.tour);
-        c.finishTour();
         expect(c.state.step, OnboardingStep.disclaimer);
-        c.finishTour();
+        c.start();
         expect(c.state.step, OnboardingStep.disclaimer);
         await c.acceptDisclaimer();
         expect(c.state.step, OnboardingStep.units);
@@ -100,11 +98,7 @@ void main() {
     test('back moves one step and stops at the first', () {
       final c = OnboardingCubit(store: InMemorySettingsStore());
       expect(c.back(), isFalse);
-      c
-        ..start()
-        ..finishTour();
-      expect(c.back(), isTrue);
-      expect(c.state.step, OnboardingStep.tour);
+      c.start();
       expect(c.back(), isTrue);
       expect(c.state.step, OnboardingStep.welcome);
       expect(c.back(), isFalse);

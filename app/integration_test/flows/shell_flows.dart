@@ -12,7 +12,7 @@ import 'flow_helpers.dart';
 /// A flow pumps the whole app and drives it through finders only, so it
 /// behaves the same in both runners.
 
-/// Fresh install: welcome, what the app shows, disclaimer, units, connect
+/// Fresh install: welcome with what the app shows, disclaimer, units, connect
 /// sample data, Home.
 Future<void> firstRunToHome(WidgetTester tester) async {
   final deps = e2eDependencies();
@@ -21,9 +21,6 @@ Future<void> firstRunToHome(WidgetTester tester) async {
   expect(find.text('Steady'), findsWidgets);
   expect(find.byKey(const Key('onboarding.curve')), findsOneWidget);
   await tapKey(tester, 'onboarding.start');
-  expect(find.text('What you will see'), findsOneWidget);
-  expect(find.text('Short reads when they fit'), findsOneWidget);
-  await tapKey(tester, 'onboarding.tour.continue');
   expect(find.text('Before you start'), findsOneWidget);
   expect(find.text('Not a medical device'), findsOneWidget);
   await tapKey(tester, 'onboarding.accept');

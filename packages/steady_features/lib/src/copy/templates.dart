@@ -41,8 +41,10 @@ abstract final class Templates {
   static const scoreTitle = 'Day score';
   static const scoreTimeInRange = 'Time in range';
   static const scoreSteadiness = 'Steadiness';
-  static const scoreMeals = 'Meals at or under {high} after {checkpoint}';
-  static const scoreMealsValue = '{under} of {counted}';
+  // Short enough for one line under the score; the info sheet says when
+  // a meal is checked.
+  static const scoreMeals = 'Meals';
+  static const scoreMealsValue = '{under} of {counted} at or under {high}';
   static const scorePoints = '{points} of {max}';
   static const scoreInfo =
       'The day score runs from 0 to 100. It adds up three things about the '

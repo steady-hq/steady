@@ -328,7 +328,7 @@ class _ScoreRow extends StatelessWidget {
                     _ScoreTitle(score: score),
                     SizedBox(height: t.space.xxs),
                     Text(
-                      score.detail,
+                      score.detailForDisplay,
                       style: t.type.footnote.copyWith(color: c.labelTertiary),
                     ),
                   ],
