@@ -3,3 +3,7 @@ tags:
     description: Pixel comparisons against files in test/goldens. Linux CI is the source of truth.
   e2e:
     description: Headless whole-app flows shared with integration_test/.
+  benchmark:
+    description: Timings that print their numbers; limits are loose so CI stays stable.
+  a11y:
+    description: Accessibility checks on each main screen at the largest text size.

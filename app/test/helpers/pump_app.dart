@@ -38,6 +38,18 @@ extension PumpSteady on WidgetTester {
 
   Future<void> tapKey(String key) async {
     final f = find.byKey(Key(key));
+    // A row far down a long page (large text) is not built until the
+    // page scrolls to it.
+    final page = find.byKey(const Key('page.scroll'));
+    if (f.evaluate().isEmpty && page.evaluate().isNotEmpty) {
+      await scrollUntilVisible(
+        f,
+        200,
+        scrollable: find
+            .descendant(of: page.last, matching: find.byType(Scrollable))
+            .first,
+      );
+    }
     await ensureVisible(f);
     await pumpAndSettle();
     await tap(f);

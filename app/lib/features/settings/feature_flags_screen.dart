@@ -38,7 +38,6 @@ class FeatureFlagsScreen extends StatelessWidget {
                       title: row.flag.title,
                       subtitle: row.subtitle,
                       trailing: Semantics(
-                        label: row.flag.title,
                         child: CupertinoSwitch(
                           key: Key('flags.${row.flag.key}'),
                           value: row.on,

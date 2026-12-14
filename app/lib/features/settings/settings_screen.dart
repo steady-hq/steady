@@ -34,6 +34,7 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 GroupedRow(
                   title: l.settingsUnits,
+                  mergeSemantics: false,
                   trailing: SizedBox(
                     width: 180,
                     child: SegmentedPicker<GlucoseUnit>(
@@ -55,7 +56,7 @@ class SettingsScreen extends StatelessWidget {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      GroupedValue(settings.rangeText),
+                      Flexible(child: GroupedValue(settings.rangeText)),
                       const SizedBox(width: 8),
                       const GroupedChevron(),
                     ],
@@ -87,7 +88,7 @@ class SettingsScreen extends StatelessWidget {
                         if (library.loaded &&
                             !library.failed &&
                             library.total > 0)
-                          GroupedValue(library.progressText),
+                          Flexible(child: GroupedValue(library.progressText)),
                         const SizedBox(width: 8),
                         const GroupedChevron(),
                       ],
@@ -98,7 +99,6 @@ class SettingsScreen extends StatelessWidget {
                 GroupedRow(
                   title: l.settingsOnlineReads,
                   trailing: Semantics(
-                    label: l.settingsOnlineReads,
                     child: CupertinoSwitch(
                       key: const Key('settings.onlineReads'),
                       value: settings.settings.onlineReads,
@@ -320,7 +320,6 @@ class _LiveActivitySection extends StatelessWidget {
                 title: LiveActivityCopy.title,
                 subtitle: view.subtitle,
                 trailing: Semantics(
-                  label: LiveActivityCopy.title,
                   child: CupertinoSwitch(
                     key: const Key('settings.liveActivity'),
                     value: view.enabled,
@@ -430,7 +429,6 @@ class _RatingTestSection extends StatelessWidget {
             GroupedRow(
               title: RatingCopy.forceRow,
               trailing: Semantics(
-                label: RatingCopy.forceRow,
                 child: CupertinoSwitch(
                   key: const Key('settings.ratingForce'),
                   value: status?.standing.forced ?? false,

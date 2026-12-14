@@ -51,7 +51,6 @@ class _SupportScreenState extends State<SupportScreen> {
           title: title,
           subtitle: detail,
           trailing: Semantics(
-            label: title,
             child: CupertinoSwitch(
               key: Key(key),
               value: value,

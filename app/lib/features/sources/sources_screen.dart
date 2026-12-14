@@ -194,7 +194,6 @@ class _PrimaryGroup extends StatelessWidget {
         GroupedRow(
           title: use,
           trailing: Semantics(
-            label: use,
             child: CupertinoSwitch(
               key: const Key('sources.use'),
               value: on,

@@ -36,10 +36,13 @@ class LibraryScreen extends StatelessWidget {
               message: l.libraryEmptyBody,
             )
           else ...[
-            Text(
-              state.progressText,
-              key: const Key('library.progress'),
-              style: t.type.subhead.copyWith(color: t.colors.labelSecondary),
+            // The bar under it says the same to a screen reader.
+            ExcludeSemantics(
+              child: Text(
+                state.progressText,
+                key: const Key('library.progress'),
+                style: t.type.subhead.copyWith(color: t.colors.labelSecondary),
+              ),
             ),
             SizedBox(height: t.space.s),
             ProgressLine(

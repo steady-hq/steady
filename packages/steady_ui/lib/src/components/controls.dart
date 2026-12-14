@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../theme.dart';
+import '../tokens/typography.dart';
 import 'icons.dart';
 import 'pressable.dart';
 
@@ -30,6 +31,16 @@ class SegmentedPicker<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.steady;
     final c = t.colors;
+    // Segment labels grow with the text size up to a point, and the track
+    // grows with them; a label that still does not fit shrinks a little
+    // rather than being cut.
+    final scaler = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: SteadyType.controlMaxScale);
+    final style = t.type.footnote;
+    final line = scaler.scale(style.fontSize ?? 13) * (style.height ?? 1.2);
+    final height = line + 14 > t.radii.segmentedHeight
+        ? line + 14
+        : t.radii.segmentedHeight;
     return Semantics(
       container: true,
       label: semanticLabel,
@@ -37,7 +48,7 @@ class SegmentedPicker<T> extends StatelessWidget {
         alignment: Alignment.topCenter,
         heightFactor: 1,
         child: Container(
-          height: t.radii.segmentedHeight,
+          height: height,
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             color: c.fillControl,
@@ -71,16 +82,23 @@ class SegmentedPicker<T> extends StatelessWidget {
                               ]
                             : null,
                       ),
-                      child: Text(
-                        o.label,
-                        maxLines: 1,
-                        // As iOS: the selected segment semibold, the
-                        // others a step lighter.
-                        style: t.type.footnote.copyWith(
-                          fontWeight: o.value == selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: c.labelPrimary,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            o.label,
+                            maxLines: 1,
+                            textScaler: scaler,
+                            // As iOS: the selected segment semibold, the
+                            // others a step lighter.
+                            style: style.copyWith(
+                              fontWeight: o.value == selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: c.labelPrimary,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -118,8 +136,11 @@ class PrimaryButton extends StatelessWidget {
       excludeChildSemantics: true,
       // Disabled: grey fill and tertiary text, as iOS draws it. The label
       // stays easy to read; the missing tint is what says "not yet".
+      // At least 50 tall; with very large text it grows and the label
+      // wraps instead of being cut.
       child: Container(
-        height: t.radii.buttonHeight,
+        constraints: BoxConstraints(minHeight: t.radii.buttonHeight),
+        padding: EdgeInsets.symmetric(horizontal: t.space.l, vertical: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: onPressed == null ? c.fillControl : c.tint,
@@ -129,6 +150,7 @@ class PrimaryButton extends StatelessWidget {
             ? CupertinoActivityIndicator(color: c.onTint)
             : Text(
                 label,
+                textAlign: TextAlign.center,
                 style: t.type.headline.copyWith(
                   color: onPressed == null ? c.labelTertiary : c.onTint,
                 ),

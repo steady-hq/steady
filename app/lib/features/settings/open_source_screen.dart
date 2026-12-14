@@ -223,7 +223,7 @@ class _Trailing extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      GroupedValue(value),
+      Flexible(child: GroupedValue(value)),
       const SizedBox(width: 8),
       const GroupedChevron(),
     ],

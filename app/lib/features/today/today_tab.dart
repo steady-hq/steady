@@ -87,6 +87,7 @@ class TodayTab extends StatelessWidget {
     final source = state.source!;
     final chart = state.chart!;
     final scrub = state.scrub;
+    final large = SteadyType.isLargeText(context);
     return [
       // While a finger rests on the chart, the reading under it takes the
       // place of the newest one, in the same boxes: nothing below moves.
@@ -114,16 +115,17 @@ class TodayTab extends StatelessWidget {
       // The day everything below is about, above all of it.
       SizedBox(height: t.space.s),
       _DayRow(state: state),
-      // The day's high and low: one line, always there, so the chart
-      // under it never moves as the day in view changes.
+      // The day's high and low: one line (three at the accessibility text
+      // sizes), always there, so the chart under it never moves as the
+      // day in view changes.
       SizedBox(
-        height: 24,
+        height: _lines(context, t.type.subhead, large ? 3 : 1, min: 24),
         child: Align(
           alignment: Alignment.centerLeft,
           child: Text(
             state.sentence ?? '',
             key: const Key('today.sentence'),
-            maxLines: 1,
+            maxLines: large ? 3 : 1,
             overflow: TextOverflow.ellipsis,
             style: t.type.subhead.copyWith(color: t.colors.labelSecondary),
           ),
@@ -172,13 +174,20 @@ class TodayTab extends StatelessWidget {
       ),
       // Always the same height, so the line going away moves nothing.
       SizedBox(
-        height: 36,
+        height: _lines(
+          context,
+          t.type.caption,
+          large ? 2 : 1,
+          min: 36,
+          pad: 12,
+        ),
         child: state.showChartHint
             ? Center(
                 child: Text(
                   TodayCopy.chartHint,
                   key: const Key('today.hint'),
-                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  maxLines: large ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                   style: t.type.caption.copyWith(color: t.colors.labelTertiary),
                 ),
@@ -249,7 +258,7 @@ class _DayRow extends StatelessWidget {
     final t = context.steady;
     final cubit = context.read<TodayCubit>();
     return SizedBox(
-      height: 44,
+      height: _lines(context, t.type.caption, 1, min: 44, pad: 8),
       child: Row(
         children: [
           Expanded(
@@ -395,4 +404,18 @@ class _ScoreTitle extends StatelessWidget {
       },
     );
   }
+}
+
+/// The height of [count] lines of [style] at the context's text size, plus
+/// [pad], and at least [min]: rows that keep a fixed height so the chart
+/// never moves still grow with the text size.
+double _lines(
+  BuildContext context,
+  TextStyle style,
+  int count, {
+  required double min,
+  double pad = 2,
+}) {
+  final h = SteadyType.lineHeightOf(context, style) * count + pad;
+  return h > min ? h : min;
 }

@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
+import '../tokens/typography.dart';
 import 'controls.dart';
 import 'icons.dart';
 import 'pressable.dart';
@@ -131,7 +132,13 @@ class NavHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.steady;
+    // A large title grows with the text size only so far, as on iOS.
+    final scaler = quiet
+        ? MediaQuery.textScalerOf(context)
+        : MediaQuery.textScalerOf(context)
+              .clamp(maxScaleFactor: SteadyType.largeTitleMaxScale);
     final titleText = Semantics(
+      container: true,
       header: true,
       label: semanticTitle,
       excludeSemantics: semanticTitle != null,
@@ -144,6 +151,7 @@ class NavHeader extends StatelessWidget {
             )
           : Text(
               title,
+              textScaler: scaler,
               style: t.type.largeTitle.copyWith(color: t.colors.labelPrimary),
             ),
     );
@@ -163,9 +171,7 @@ class NavHeader extends StatelessWidget {
     // large the text is, and a title that wraps wraps beside it.
     final style = quiet ? t.type.caption : t.type.largeTitle;
     final fontSize = style.fontSize ?? 17;
-    final line =
-        MediaQuery.textScalerOf(context).scale(fontSize) *
-        (style.height ?? 1.2);
+    final line = scaler.scale(fontSize) * (style.height ?? 1.2);
     final row = math.max(44.0, line);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,6 +238,7 @@ class DayPager extends StatelessWidget {
       children: [
         Expanded(
           child: Semantics(
+            container: true,
             header: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,31 +327,37 @@ class SheetScaffold extends StatelessWidget {
             ),
           ),
           SizedBox(height: t.space.xs),
-          SizedBox(
-            height: 44,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: t.type.headline.copyWith(color: c.labelPrimary),
+          // The bar's words grow only so far, so Cancel, the title and
+          // Save never run into each other.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: SteadyType.controlMaxScale,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Semantics(
+                    container: true,
+                    header: true,
+                    child: Text(
+                      title,
+                      style: t.type.headline.copyWith(color: c.labelPrimary),
+                    ),
                   ),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: PlainButton(label: cancelLabel, onPressed: onCancel),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: PlainButton(
-                    label: saveLabel,
-                    onPressed: onSave,
-                    emphasized: true,
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: PlainButton(label: cancelLabel, onPressed: onCancel),
                   ),
-                ),
-              ],
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: PlainButton(
+                      label: saveLabel,
+                      onPressed: onSave,
+                      emphasized: true,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           SizedBox(height: t.space.m),

@@ -103,6 +103,9 @@ class _SteadyPageState extends State<SteadyPage> {
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
+              // Only closes the keyboard; a screen reader should not find
+              // an unnamed page-sized button here.
+              excludeFromSemantics: true,
               onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
               child: _content(context, back),
             ),
@@ -178,6 +181,10 @@ class _SteadyPageState extends State<SteadyPage> {
   Widget _content(BuildContext context, Widget? back) {
     final w = widget;
     final t = context.steady;
+    // At the accessibility text sizes a pinned button would cover much of
+    // the screen: it scrolls with the page instead, at its end.
+    final pinned = w.bottom != null && !SteadyType.isLargeText(context);
+    final inline = w.bottom != null && !pinned;
     return SafeArea(
       bottom: false,
       child: Column(
@@ -210,12 +217,13 @@ class _SteadyPageState extends State<SteadyPage> {
                       ),
                       SizedBox(height: t.space.l),
                       ...w.children,
+                      if (inline) ...[SizedBox(height: t.space.xl), w.bottom!],
                     ],
                   ),
                 ),
                 // With a pinned button below, the list fades into it
                 // instead of being cut off flat.
-                if (w.bottom != null)
+                if (pinned)
                   Positioned(
                     left: 0,
                     right: 0,
@@ -239,7 +247,7 @@ class _SteadyPageState extends State<SteadyPage> {
               ],
             ),
           ),
-          if (w.bottom != null)
+          if (pinned)
             SafeArea(
               top: false,
               child: Padding(

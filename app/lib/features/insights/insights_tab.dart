@@ -197,14 +197,18 @@ class InsightsTab extends StatelessWidget {
         ),
       ],
       SizedBox(height: t.space.m + 2),
-      TimeInRangeBar(
-        semanticLabel: view.timeInRangeSemantics,
-        breakdown: TimeInRangeBreakdown(
-          veryLow: tir.veryLow,
-          low: tir.low,
-          inRange: tir.inRange,
-          high: tir.high,
-          veryHigh: tir.veryHigh,
+      // The number above and the legend below already say what the bar
+      // shows; a screen reader would only hear the same line twice.
+      ExcludeSemantics(
+        child: TimeInRangeBar(
+          semanticLabel: view.timeInRangeSemantics,
+          breakdown: TimeInRangeBreakdown(
+            veryLow: tir.veryLow,
+            low: tir.low,
+            inRange: tir.inRange,
+            high: tir.high,
+            veryHigh: tir.veryHigh,
+          ),
         ),
       ),
       SizedBox(height: t.space.s + 2),

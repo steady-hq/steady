@@ -111,6 +111,7 @@ class _LogSheetState extends State<LogSheet> {
   Widget _timeRow(BuildContext context, String title, LogEditorState s) =>
       GroupedRow(
         title: title,
+        mergeSemantics: false,
         trailing: TimeValueChip(
           key: const Key('log.time'),
           label: s.timeLabel,
@@ -204,7 +205,7 @@ class _LogSheetState extends State<LogSheet> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                GroupedValue(LogCopy.minutes(s.minutes)),
+                Flexible(child: GroupedValue(LogCopy.minutes(s.minutes))),
                 SizedBox(width: t.space.m),
                 StepperControl(
                   key: const Key('log.duration'),

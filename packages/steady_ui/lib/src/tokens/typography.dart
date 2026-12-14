@@ -152,6 +152,29 @@ class SteadyType {
 
   static const heroMaxScale = 1.3;
 
+  /// Large titles grow with the text size only this far, as on iOS, so a
+  /// one-word title like "Settings" never breaks in the middle.
+  static const largeTitleMaxScale = 1.5;
+
+  /// Text in compact controls (segments, sheet bar buttons) grows only
+  /// this far; past it the control would no longer fit its row.
+  static const controlMaxScale = 1.6;
+
+  /// From this text scale on (past the largest standard size, into the
+  /// accessibility sizes) rows put a wide value under their title instead
+  /// of beside it.
+  static const stackAtScale = 1.4;
+
+  /// How tall one line of [style] is at the context's text size.
+  static double lineHeightOf(BuildContext context, TextStyle style) {
+    final size = style.fontSize ?? 17;
+    return MediaQuery.textScalerOf(context).scale(size) * (style.height ?? 1.2);
+  }
+
+  /// Whether the text size is one of the accessibility sizes.
+  static bool isLargeText(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(10) / 10 >= stackAtScale;
+
   SteadyType lerp(SteadyType other, double t) {
     TextStyle l(TextStyle a, TextStyle b) => TextStyle.lerp(a, b, t)!;
     return SteadyType._(

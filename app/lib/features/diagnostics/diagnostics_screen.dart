@@ -55,7 +55,7 @@ class DiagnosticsScreen extends StatelessWidget {
                       for (final f in state.source)
                         GroupedRow(
                           title: f.label,
-                          trailing: Flexible(child: GroupedValue(f.value)),
+                          trailing: GroupedValue(f.value),
                         ),
                     ],
                   ),

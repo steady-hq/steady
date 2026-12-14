@@ -36,7 +36,10 @@ class _PressableState extends State<Pressable> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
+    // Its own node, so VoiceOver never folds a button into a header or
+    // a neighbouring row.
     return Semantics(
+      container: true,
       button: true,
       enabled: enabled,
       selected: widget.selected,

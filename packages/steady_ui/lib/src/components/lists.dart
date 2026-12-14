@@ -1,7 +1,9 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/rendering.dart';
 
 import '../models/ui_models.dart';
 import '../theme.dart';
+import '../tokens/typography.dart';
 import 'icons.dart';
 import 'pressable.dart';
 
@@ -18,6 +20,7 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.steady;
     return Semantics(
+      container: true,
       header: true,
       child: Padding(
         padding: EdgeInsets.only(
@@ -604,11 +607,14 @@ class GroupedSection extends StatelessWidget {
           ),
         ),
         if (footer != null)
-          Padding(
-            padding: EdgeInsets.fromLTRB(t.space.l, t.space.s, t.space.l, 0),
-            child: Text(
-              footer!,
-              style: t.type.footnote.copyWith(color: c.labelTertiary),
+          Semantics(
+            container: true,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(t.space.l, t.space.s, t.space.l, 0),
+              child: Text(
+                footer!,
+                style: t.type.footnote.copyWith(color: c.labelTertiary),
+              ),
             ),
           ),
       ],
@@ -625,6 +631,7 @@ class GroupedRow extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.selected,
+    this.mergeSemantics = true,
   });
 
   final String title;
@@ -632,6 +639,11 @@ class GroupedRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool? selected;
+
+  /// Whether a screen reader hears the row as one item. True suits a
+  /// switch or a value; false keeps a picker's own buttons apart, and
+  /// keeps a control that says its own name from repeating the title.
+  final bool mergeSemantics;
 
   @override
   Widget build(BuildContext context) {
@@ -646,34 +658,29 @@ class GroupedRow extends StatelessWidget {
           horizontal: t.space.l,
           vertical: t.space.s,
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    title,
-                    style: t.type.body.copyWith(color: c.labelPrimary),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      style: t.type.footnote.copyWith(color: c.labelTertiary),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (trailing != null) ...[SizedBox(width: t.space.m), trailing!],
-          ],
+        child: TitleTrailingLayout(
+          gap: t.space.m,
+          stackable: SteadyType.isLargeText(context),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(title, style: t.type.body.copyWith(color: c.labelPrimary)),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle!,
+                  style: t.type.footnote.copyWith(color: c.labelTertiary),
+                ),
+              ],
+            ],
+          ),
+          trailing: trailing,
         ),
       ),
     );
     if (onTap == null && selected == null) {
-      return MergeSemantics(child: row);
+      return mergeSemantics ? MergeSemantics(child: row) : row;
     }
     return Pressable(onTap: onTap, selected: selected, child: row);
   }
@@ -779,6 +786,7 @@ class TextFieldRow extends StatelessWidget {
     final t = context.steady;
     final c = t.colors;
     final field = Semantics(
+      container: true,
       label: semanticLabel,
       textField: true,
       child: CupertinoTextField.borderless(
@@ -813,7 +821,13 @@ class TextFieldRow extends StatelessWidget {
         child: Row(
           children: [
             if (title != null) ...[
-              Text(title!, style: t.type.body.copyWith(color: c.labelPrimary)),
+              // The field says its own name; the title would only repeat it.
+              ExcludeSemantics(
+                child: Text(
+                  title!,
+                  style: t.type.body.copyWith(color: c.labelPrimary),
+                ),
+              ),
               SizedBox(width: t.space.m),
             ],
             Expanded(child: field),
@@ -946,4 +960,193 @@ class FeatureRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A title beside its trailing control, or, at the accessibility text
+/// sizes, above it when the control is wide (a value, a picker, a time):
+/// iOS does the same, so the title is never squeezed to a letter a line.
+/// Small trailing controls (a chevron, a check, a switch) stay beside it.
+class TitleTrailingLayout extends MultiChildRenderObjectWidget {
+  TitleTrailingLayout({
+    super.key,
+    required Widget title,
+    Widget? trailing,
+    this.gap = 12,
+    this.stackable = false,
+  }) : super(children: [title, ?trailing]);
+
+  final double gap;
+
+  /// Whether a wide trailing control may go under the title.
+  final bool stackable;
+
+  /// A trailing control wider than this share of the row goes under the
+  /// title when [stackable].
+  static const stackShare = 0.4;
+
+  /// The most of the row a trailing control takes beside the title.
+  static const besideShare = 0.6;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderTitleTrailing(gap: gap, stackable: stackable);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderTitleTrailing renderObject,
+  ) {
+    renderObject
+      ..gap = gap
+      ..stackable = stackable;
+  }
+}
+
+class _TitleTrailingData extends ContainerBoxParentData<RenderBox> {}
+
+/// Lays out [TitleTrailingLayout].
+class RenderTitleTrailing extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _TitleTrailingData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _TitleTrailingData> {
+  RenderTitleTrailing({required this._gap, required this._stackable});
+
+  double _gap;
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  bool _stackable;
+  set stackable(bool v) {
+    if (v == _stackable) return;
+    _stackable = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _TitleTrailingData) {
+      child.parentData = _TitleTrailingData();
+    }
+  }
+
+  RenderBox get _title => firstChild!;
+  RenderBox? get _trailing => childCount > 1 ? lastChild : null;
+
+  bool _stacks(double width, RenderBox trailing) =>
+      _stackable &&
+      width.isFinite &&
+      trailing.getMaxIntrinsicWidth(double.infinity) >
+          width * TitleTrailingLayout.stackShare;
+
+  @override
+  double computeMinIntrinsicWidth(double height) {
+    final t = _trailing;
+    final title = _title.getMinIntrinsicWidth(height);
+    if (t == null) return title;
+    final trailing = t.getMinIntrinsicWidth(height);
+    return _stackable
+        ? (title > trailing ? title : trailing)
+        : title + _gap + trailing;
+  }
+
+  @override
+  double computeMaxIntrinsicWidth(double height) {
+    final t = _trailing;
+    final title = _title.getMaxIntrinsicWidth(height);
+    if (t == null) return title;
+    return title + _gap + t.getMaxIntrinsicWidth(height);
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _heightFor(width);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _heightFor(width);
+
+  double _heightFor(double width) {
+    final t = _trailing;
+    if (t == null) return _title.getMinIntrinsicHeight(width);
+    if (_stacks(width, t)) {
+      return _title.getMinIntrinsicHeight(width) +
+          _gap / 2 +
+          t.getMinIntrinsicHeight(width);
+    }
+    var tw = t.getMaxIntrinsicWidth(double.infinity);
+    final cap = width * TitleTrailingLayout.besideShare;
+    if (tw > cap) tw = cap;
+    final titleH = _title.getMinIntrinsicHeight(
+      (width - tw - _gap).clamp(0, double.infinity),
+    );
+    final trailingH = t.getMinIntrinsicHeight(tw);
+    return titleH > trailingH ? titleH : trailingH;
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _layout(constraints, dry: true);
+
+  @override
+  void performLayout() {
+    size = _layout(constraints, dry: false);
+  }
+
+  Size _layout(BoxConstraints constraints, {required bool dry}) {
+    final width = constraints.maxWidth;
+    final t = _trailing;
+    Size layoutChild(RenderBox child, BoxConstraints c) => dry
+        ? child.getDryLayout(c)
+        : (child..layout(c, parentUsesSize: true)).size;
+
+    if (t == null) {
+      final s = layoutChild(_title, BoxConstraints(maxWidth: width));
+      if (!dry) (_title.parentData! as _TitleTrailingData).offset = Offset.zero;
+      return constraints.constrain(Size(width, s.height));
+    }
+    if (_stacks(width, t)) {
+      final ts = layoutChild(_title, BoxConstraints(maxWidth: width));
+      final rs = layoutChild(t, BoxConstraints(maxWidth: width));
+      if (!dry) {
+        (_title.parentData! as _TitleTrailingData).offset = Offset.zero;
+        (t.parentData! as _TitleTrailingData).offset = Offset(
+          0,
+          ts.height + _gap / 2,
+        );
+      }
+      return constraints.constrain(
+        Size(width, ts.height + _gap / 2 + rs.height),
+      );
+    }
+    // Beside the title a long value wraps rather than squeezing it out.
+    final rs = layoutChild(
+      t,
+      BoxConstraints(maxWidth: width * TitleTrailingLayout.besideShare),
+    );
+    final titleWidth = (width - rs.width - _gap).clamp(0.0, width);
+    final ts = layoutChild(_title, BoxConstraints(maxWidth: titleWidth));
+    final h = constraints
+        .constrain(Size(width, ts.height > rs.height ? ts.height : rs.height))
+        .height;
+    if (!dry) {
+      (_title.parentData! as _TitleTrailingData).offset = Offset(
+        0,
+        (h - ts.height) / 2,
+      );
+      (t.parentData! as _TitleTrailingData).offset = Offset(
+        width - rs.width,
+        (h - rs.height) / 2,
+      );
+    }
+    return Size(width, h);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
