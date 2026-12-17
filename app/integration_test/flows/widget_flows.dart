@@ -41,6 +41,26 @@ Future<void> widgetsFollowHome(WidgetTester tester) async {
   expect(first.isStale, isFalse);
   expect(first.last3Hours, isNotEmpty);
   expect(first.last12Hours.length, greaterThan(first.last3Hours.length));
+  // The watch's Today page and its sentence for the last 3 hours: the
+  // share in range and the average are the ones Home shows for today.
+  final today = first.today!;
+  final metrics = find.byKey(const Key('today.metrics'), skipOffstage: false);
+  for (final figure in [
+    today.inRangeText.replaceAll('%', ''),
+    today.averageText,
+  ]) {
+    expect(
+      find.descendant(
+        of: metrics,
+        matching: find.textContaining(figure, skipOffstage: false),
+        skipOffstage: false,
+      ),
+      findsWidgets,
+      reason: figure,
+    );
+  }
+  expect(first.rangeText, contains('your range of 70–180'));
+  expect(first.recentText, isNotEmpty);
   // The words move on by themselves until the next snapshot.
   expect(first.moments.last.ageText, startsWith('Last updated'));
 

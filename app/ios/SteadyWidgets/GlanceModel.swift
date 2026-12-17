@@ -49,12 +49,43 @@ struct Glance: Decodable, Equatable {
     case veryLow, low, inRange, high, veryHigh
   }
 
+  /// Today so far (`GlanceToday`): shares of the time with readings, and
+  /// the figures as text.
+  struct Today: Decodable, Equatable {
+    let below: Double
+    let inRange: Double
+    let above: Double
+    let inRangeText: String
+    let averageText: String
+    let aboveText: String
+    let belowText: String
+    let coveredText: String
+
+    private enum CodingKeys: String, CodingKey {
+      case below, inRange, above, inRangeText, averageText, aboveText, belowText, coveredText
+    }
+
+    init(from decoder: Decoder) throws {
+      let c = try decoder.container(keyedBy: CodingKeys.self)
+      below = try c.decode(Double.self, forKey: .below)
+      inRange = try c.decode(Double.self, forKey: .inRange)
+      above = try c.decode(Double.self, forKey: .above)
+      inRangeText = try c.decode(String.self, forKey: .inRangeText)
+      averageText = try c.decode(String.self, forKey: .averageText)
+      aboveText = try c.decode(String.self, forKey: .aboveText)
+      belowText = try c.decodeIfPresent(String.self, forKey: .belowText) ?? ""
+      coveredText = try c.decode(String.self, forKey: .coveredText)
+    }
+  }
+
   /// The schema this code reads (`GlanceSnapshot.schemaVersion`).
   static let schemaVersion = 1
 
   let version: Int
   let generatedAt: Date
   let readingTime: Date?
+  /// The latest value in mg/dL, for drawing only (the watch gauge).
+  let mgdl: Double?
   let valueText: String
   let unitLabel: String
   let trend: Trend?
@@ -69,11 +100,22 @@ struct Glance: Decodable, Equatable {
   let chartLow: Double
   let chartHigh: Double
   let moments: [Moment]
+  /// "In your range of 70–180"; shown while the reading is fresh.
+  let rangeText: String
+  /// The target limits in the person's unit, for chart labels.
+  let targetLowText: String
+  let targetHighText: String
+  /// "Rose 38 after 08:30", and "now levelling out" to follow it while
+  /// the reading is fresh.
+  let recentText: String
+  let recentTrendText: String
+  let today: Today?
 
   private enum CodingKeys: String, CodingKey {
-    case v, generatedAt, readingTime, valueText, unitLabel, trend, trendLabel
+    case v, generatedAt, readingTime, mgdl, valueText, unitLabel, trend, trendLabel
     case band, bandLabel, isStale, targetLow, targetHigh, last3Hours
     case last12Hours, chartLow, chartHigh, moments
+    case rangeText, targetLowText, targetHighText, recentText, recentTrendText, today
   }
 
   init(from decoder: Decoder) throws {
@@ -81,6 +123,7 @@ struct Glance: Decodable, Equatable {
     version = try c.decode(Int.self, forKey: .v)
     generatedAt = Glance.date(try c.decode(Double.self, forKey: .generatedAt))
     readingTime = try c.decodeIfPresent(Double.self, forKey: .readingTime).map(Glance.date)
+    mgdl = try c.decodeIfPresent(Double.self, forKey: .mgdl)
     valueText = try c.decode(String.self, forKey: .valueText)
     unitLabel = try c.decode(String.self, forKey: .unitLabel)
     trend = try c.decodeIfPresent(String.self, forKey: .trend).flatMap(Trend.init(rawValue:))
@@ -95,6 +138,12 @@ struct Glance: Decodable, Equatable {
     chartLow = try c.decodeIfPresent(Double.self, forKey: .chartLow) ?? targetLow
     chartHigh = try c.decodeIfPresent(Double.self, forKey: .chartHigh) ?? targetHigh
     moments = try c.decodeIfPresent([Moment].self, forKey: .moments) ?? []
+    rangeText = try c.decodeIfPresent(String.self, forKey: .rangeText) ?? ""
+    targetLowText = try c.decodeIfPresent(String.self, forKey: .targetLowText) ?? ""
+    targetHighText = try c.decodeIfPresent(String.self, forKey: .targetHighText) ?? ""
+    recentText = try c.decodeIfPresent(String.self, forKey: .recentText) ?? ""
+    recentTrendText = try c.decodeIfPresent(String.self, forKey: .recentTrendText) ?? ""
+    today = try c.decodeIfPresent(Today.self, forKey: .today)
   }
 
   static func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
@@ -110,6 +159,15 @@ struct Glance: Decodable, Equatable {
       glance.version <= schemaVersion
     else { return nil }
     return glance
+  }
+
+  /// Today's figures, while [date] is still the local day of the latest
+  /// reading; nil after midnight until the phone sends a new snapshot.
+  func today(at date: Date, calendar: Calendar = .current) -> Today? {
+    guard let today, let readingTime,
+      calendar.isDate(readingTime, inSameDayAs: date)
+    else { return nil }
+    return today
   }
 
   /// The moment that holds at [date]: the last one that has started.

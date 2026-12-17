@@ -46,6 +46,93 @@ final class GlanceMoment {
   int get hashCode => Object.hash(at, ageText, isStale);
 }
 
+/// How today is going so far, from local midnight: the Today page on the
+/// watch and the share in range on its rectangular complication. Shares
+/// are of the time with readings, so they add up to 1; the texts are
+/// ready to show.
+@immutable
+final class GlanceToday {
+  const GlanceToday({
+    required this.below,
+    required this.inRange,
+    required this.above,
+    required this.inRangeText,
+    required this.averageText,
+    required this.aboveText,
+    this.belowText = '',
+    required this.coveredText,
+  });
+
+  /// Shares of today's time with readings, 0 to 1.
+  final double below;
+  final double inRange;
+  final double above;
+
+  /// For example "92%".
+  final String inRangeText;
+
+  /// The time-weighted average in the person's unit, for example "121".
+  final String averageText;
+
+  /// Time above the range, as on Home, for example "55m" or "1h 20m".
+  final String aboveText;
+
+  /// Time below the range, in the same form; shown when [below] is over 0.
+  final String belowText;
+
+  /// How much of today has readings, for example "10 h" or "40 min".
+  final String coveredText;
+
+  Map<String, Object?> toJson() => {
+    'below': below,
+    'inRange': inRange,
+    'above': above,
+    'inRangeText': inRangeText,
+    'averageText': averageText,
+    'aboveText': aboveText,
+    'belowText': belowText,
+    'coveredText': coveredText,
+  };
+
+  static GlanceToday? fromJson(Object? json) {
+    if (json is! Map<String, Object?>) return null;
+    return GlanceToday(
+      below: (json['below'] as num).toDouble(),
+      inRange: (json['inRange'] as num).toDouble(),
+      above: (json['above'] as num).toDouble(),
+      inRangeText: json['inRangeText'] as String,
+      averageText: json['averageText'] as String,
+      aboveText: json['aboveText'] as String,
+      belowText: json['belowText'] as String? ?? '',
+      coveredText: json['coveredText'] as String,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is GlanceToday &&
+      other.below == below &&
+      other.inRange == inRange &&
+      other.above == above &&
+      other.inRangeText == inRangeText &&
+      other.averageText == averageText &&
+      other.aboveText == aboveText &&
+      other.belowText == belowText &&
+      other.coveredText == coveredText;
+
+  @override
+  int get hashCode => Object.hash(
+    below,
+    inRange,
+    above,
+    inRangeText,
+    averageText,
+    aboveText,
+    belowText,
+    coveredText,
+  );
+}
+
 /// Everything a watch face, complication or home-screen widget needs to
 /// draw, computed on the phone. Display strings arrive preformatted so the
 /// native side contains no glucose logic.
@@ -70,6 +157,12 @@ final class GlanceSnapshot {
     double? chartHigh,
     List<GlanceMoment> moments = const [],
     this.score,
+    this.rangeText = '',
+    this.targetLowText = '',
+    this.targetHighText = '',
+    this.recentText = '',
+    this.recentTrendText = '',
+    this.today,
   }) : generatedAt = generatedAt.toUtc(),
        readingTime = readingTime?.toUtc(),
        last3Hours = List.unmodifiable(last3Hours),
@@ -128,6 +221,27 @@ final class GlanceSnapshot {
   /// Today's 0 to 100 score, if it can be computed yet.
   final int? score;
 
+  /// Where the latest value sits against the person's range, in words:
+  /// "In your range of 70–180". Empty without a reading; shown only while
+  /// the reading is fresh.
+  final String rangeText;
+
+  /// The target limits in the person's unit, for chart labels: "70",
+  /// "180" or "3.9", "10.0".
+  final String targetLowText;
+  final String targetHighText;
+
+  /// What the last three hours did, in one calm sentence: "Rose 38 after
+  /// 08:30" or "Stayed between 98 and 130". Empty with too few readings.
+  final String recentText;
+
+  /// How it is going now, to follow [recentText] while the reading is
+  /// fresh: "now levelling out". Often empty.
+  final String recentTrendText;
+
+  /// Today so far, or null before today's first reading.
+  final GlanceToday? today;
+
   static List<Object?> _curveToJson(List<GlancePoint> points) => [
     for (final p in points) [p.time.millisecondsSinceEpoch, p.mgdl],
   ];
@@ -171,6 +285,12 @@ final class GlanceSnapshot {
         },
     ],
     'score': score,
+    'rangeText': rangeText,
+    'targetLowText': targetLowText,
+    'targetHighText': targetHighText,
+    'recentText': recentText,
+    'recentTrendText': recentTrendText,
+    'today': today?.toJson(),
   };
 
   factory GlanceSnapshot.fromJson(Map<String, Object?> json) {
@@ -205,6 +325,12 @@ final class GlanceSnapshot {
           ),
       ],
       score: (json['score'] as num?)?.toInt(),
+      rangeText: json['rangeText'] as String? ?? '',
+      targetLowText: json['targetLowText'] as String? ?? '',
+      targetHighText: json['targetHighText'] as String? ?? '',
+      recentText: json['recentText'] as String? ?? '',
+      recentTrendText: json['recentTrendText'] as String? ?? '',
+      today: GlanceToday.fromJson(json['today']),
     );
   }
 
@@ -236,7 +362,13 @@ final class GlanceSnapshot {
       other.chartLow == chartLow &&
       other.chartHigh == chartHigh &&
       _sameList(other.moments, moments) &&
-      other.score == score;
+      other.score == score &&
+      other.rangeText == rangeText &&
+      other.targetLowText == targetLowText &&
+      other.targetHighText == targetHighText &&
+      other.recentText == recentText &&
+      other.recentTrendText == recentTrendText &&
+      other.today == today;
 
   @override
   int get hashCode => Object.hashAll([
@@ -258,6 +390,12 @@ final class GlanceSnapshot {
     chartHigh,
     Object.hashAll(moments),
     score,
+    rangeText,
+    targetLowText,
+    targetHighText,
+    recentText,
+    recentTrendText,
+    today,
   ]);
 
   /// True when [other] differs only in when it was made: the moments of

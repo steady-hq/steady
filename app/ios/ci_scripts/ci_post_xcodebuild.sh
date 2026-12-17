@@ -46,28 +46,47 @@ echo "Built with $sdk ($(xcodebuild -version | head -1))"
 [ "$(read_plist "$appex/Info.plist" CFBundleShortVersionString)" = "$version" ] || fail "widget version differs from $version"
 [ "$(read_plist "$appex/Info.plist" CFBundleVersion)" = "$(read_plist "$plist" CFBundleVersion)" ] || fail "widget build number differs from the app's"
 
+# The watch app rides in the app, its complications in the watch app, all
+# with the same version and build.
+watch="$app/Watch/SteadyWatch.app"
+complications="$watch/PlugIns/SteadyWatchWidgets.appex"
+for bundle in "$watch" "$complications"; do
+  name=$(basename "$bundle")
+  [ -d "$bundle" ] || { fail "$name is missing from the app"; continue; }
+  [ "$(read_plist "$bundle/Info.plist" CFBundleShortVersionString)" = "$version" ] || fail "$name version differs from $version"
+  [ "$(read_plist "$bundle/Info.plist" CFBundleVersion)" = "$(read_plist "$plist" CFBundleVersion)" ] || fail "$name build number differs from the app's"
+done
+
 # A store build must not declare a feature it leaves out.
 python3 "$CI_PRIMARY_REPOSITORY_PATH/public/tools/build_flags/build_flags.py" verify \
   --profile "$profile" --root "$CI_PRIMARY_REPOSITORY_PATH/public" "$app" || fail "the $profile build declares a feature it leaves out"
 
 # Entitlements: HealthKit on the app, and the keychain groups spelled out
-# for the team, so the app and the widgets share their snapshot (26.12.1:
-# a wildcard group left the widgets empty).
+# for the team, so the app and the widgets, and the watch app and its
+# complications, share their snapshot (26.12.1: a wildcard group left the
+# widgets empty).
 entitlements() { codesign -d --entitlements - --xml "$1" 2>/dev/null | plutil -convert json -o - - ; }
 app_ent=$(entitlements "$app")
 widget_ent=$(entitlements "$appex")
+watch_ent=$(entitlements "$watch")
+complications_ent=$(entitlements "$complications")
 team="${CI_TEAM_ID:-}"
-python3 - "$team" "$app_ent" "$widget_ent" <<'PY' || fail "entitlements check"
+python3 - "$team" "$app_ent" "$widget_ent" "$watch_ent" "$complications_ent" <<'PY' || fail "entitlements check"
 import json, sys
 team = sys.argv[1]
-app, widget = (json.loads(a) if a.strip() else {} for a in sys.argv[2:4])
+app, widget, watch, complications = (json.loads(a) if a.strip() else {} for a in sys.argv[2:6])
 base = "io.github.aliaksandrkazarez.steady"
 problems = []
 if app.get("com.apple.developer.healthkit") is not True:
     problems.append("the app lacks the HealthKit entitlement")
 if app.get("com.apple.developer.healthkit.background-delivery") is not True:
     print("warning: no HealthKit background delivery: widgets only update while Steady is open")
-for name, got, own in (("app", app, base), ("widgets", widget, base + ".widgets")):
+for name, got, own in (
+    ("app", app, base),
+    ("widgets", widget, base + ".widgets"),
+    ("watch app", watch, base + ".watchkitapp"),
+    ("watch complications", complications, base + ".watchkitapp.widgets"),
+):
     want = ["%s.%s" % (team, own), "%s.%s.shared" % (team, base)]
     groups = got.get("keychain-access-groups")
     if groups != want:

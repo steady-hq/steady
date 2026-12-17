@@ -19,6 +19,7 @@ import WidgetKit
     // they start in the background, and the refresh task before launching
     // finishes.
     wake.start()
+    WatchGlance.shared.start()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -149,8 +150,9 @@ import WidgetKit
   /// - `publish(json)` keeps the widgets' snapshot (`GlanceSnapshot.toJson`
   ///   in steady_core) in the keychain group shared with the SteadyWidgets
   ///   extension (SharedGlanceStore.swift), asks WidgetKit to redraw them,
-  ///   and updates the live view if it is running; `store(json)` does the
-  ///   same without the redraw;
+  ///   sends it to the Apple Watch app (WatchGlance.swift), and updates
+  ///   the live view if it is running; `store(json)` does the same
+  ///   without the widget redraw;
   /// - `liveSupport()`, `liveShow(json)` and `liveEnd()` drive the live
   ///   view on the Lock Screen and in the Dynamic Island
   ///   (LiveGlanceActivity.swift, live_activity_channel.dart).
@@ -170,6 +172,7 @@ import WidgetKit
         } catch {
           stored = FlutterError(code: "glance_store", message: "\(error)", details: nil)
         }
+        WatchGlance.shared.send(json)
         Task { @MainActor in
           await LiveGlanceActivity.update(json)
           result(stored)

@@ -437,5 +437,20 @@
       "isStale": true
     }
   ],
-  "score": null
+  "score": null,
+  "rangeText": "Above your range of 70–180",
+  "targetLowText": "70",
+  "targetHighText": "180",
+  "recentText": "Rose 66 after 11:41",
+  "recentTrendText": "",
+  "today": {
+    "below": 0.0,
+    "inRange": 0.96,
+    "above": 0.04,
+    "inRangeText": "96%",
+    "averageText": "123",
+    "aboveText": "25m",
+    "belowText": "0m",
+    "coveredText": "10 h"
+  }
 }

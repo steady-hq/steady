@@ -23,5 +23,11 @@
       "isStale": true
     }
   ],
-  "score": null
+  "score": null,
+  "rangeText": "",
+  "targetLowText": "70",
+  "targetHighText": "180",
+  "recentText": "",
+  "recentTrendText": "",
+  "today": null
 }

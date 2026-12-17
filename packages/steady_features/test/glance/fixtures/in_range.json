@@ -837,5 +837,20 @@
       "isStale": true
     }
   ],
-  "score": null
+  "score": null,
+  "rangeText": "In your range of 70–180",
+  "targetLowText": "70",
+  "targetHighText": "180",
+  "recentText": "Fell 104 after 13:36",
+  "recentTrendText": "now levelling out",
+  "today": {
+    "below": 0.0,
+    "inRange": 0.916083916083916,
+    "above": 0.08391608391608392,
+    "inRangeText": "92%",
+    "averageText": "129",
+    "aboveText": "1h",
+    "belowText": "0m",
+    "coveredText": "12 h"
+  }
 }

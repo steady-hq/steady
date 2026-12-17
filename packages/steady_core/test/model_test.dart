@@ -266,6 +266,21 @@ void main() {
         ),
       ],
       score: 82,
+      rangeText: 'In your range of 3.9–10.0',
+      targetLowText: '3.9',
+      targetHighText: '10.0',
+      recentText: 'Rose 2.1 after 08:30',
+      recentTrendText: 'now levelling out',
+      today: const GlanceToday(
+        below: 0.01,
+        inRange: 0.91,
+        above: 0.08,
+        inRangeText: '91%',
+        averageText: '6.7',
+        aboveText: '55m',
+        belowText: '5m',
+        coveredText: '10 h',
+      ),
     );
     final decoded = GlanceSnapshot.fromJson(
       jsonDecode(jsonEncode(snapshot.toJson())) as Map<String, Object?>,
@@ -288,6 +303,15 @@ void main() {
       ),
       empty,
     );
+    // A snapshot from before the watch fields still reads.
+    final old = empty.toJson()
+      ..remove('rangeText')
+      ..remove('targetLowText')
+      ..remove('targetHighText')
+      ..remove('recentText')
+      ..remove('recentTrendText')
+      ..remove('today');
+    expect(GlanceSnapshot.fromJson(old), empty);
   });
 
   test('GlanceSnapshot.sameContentAs ignores only when it was made', () {

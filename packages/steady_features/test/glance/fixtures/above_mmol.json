@@ -866,5 +866,20 @@
       "isStale": true
     }
   ],
-  "score": null
+  "score": null,
+  "rangeText": "Above your range of 3.9–10.0",
+  "targetLowText": "3.9",
+  "targetHighText": "10.0",
+  "recentText": "Rose 5.5 after 12:21",
+  "recentTrendText": "now levelling out",
+  "today": {
+    "below": 0.0,
+    "inRange": 0.7152777777777778,
+    "above": 0.2847222222222222,
+    "inRangeText": "72%",
+    "averageText": "8.3",
+    "aboveText": "3h 25m",
+    "belowText": "0m",
+    "coveredText": "12 h"
+  }
 }

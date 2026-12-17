@@ -657,5 +657,20 @@
       "isStale": true
     }
   ],
-  "score": null
+  "score": null,
+  "rangeText": "Below your range of 70–180",
+  "targetLowText": "70",
+  "targetHighText": "180",
+  "recentText": "Stayed between 66 and 90",
+  "recentTrendText": "",
+  "today": {
+    "below": 0.006993006993006993,
+    "inRange": 0.993006993006993,
+    "above": 0.0,
+    "inRangeText": "99%",
+    "averageText": "89",
+    "aboveText": "0m",
+    "belowText": "5m",
+    "coveredText": "12 h"
+  }
 }
