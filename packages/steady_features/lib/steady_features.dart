@@ -14,6 +14,7 @@ export 'src/flags/feature_flags_cubit.dart';
 export 'src/glance/glance_composer.dart';
 export 'src/glance/glance_feed.dart';
 export 'src/glance/live_activity.dart';
+export 'src/glance/widget_redraw_gate.dart';
 export 'src/glance/widget_refresh.dart';
 export 'src/insights/insights_cubit.dart';
 export 'src/insights/insights_inputs.dart';

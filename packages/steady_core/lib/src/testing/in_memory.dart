@@ -365,9 +365,14 @@ final class InMemoryContentRepository implements ContentRepository {
 final class RecordingGlancePublisher implements GlancePublisher {
   final published = <GlanceSnapshot>[];
 
+  /// The `redraw` of each publish, in the same order as [published].
+  final redraws = <bool>[];
+
   @override
-  Future<void> publish(GlanceSnapshot snapshot) async =>
-      published.add(snapshot);
+  Future<void> publish(GlanceSnapshot snapshot, {bool redraw = true}) async {
+    published.add(snapshot);
+    redraws.add(redraw);
+  }
 }
 
 /// A [LiveActivityHost] that records what it was asked to do.

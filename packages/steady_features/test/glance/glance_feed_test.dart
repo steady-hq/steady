@@ -13,7 +13,7 @@ GlucoseReading _r(DateTime t, double mgdl) =>
 
 class _FailingPublisher implements GlancePublisher {
   @override
-  Future<void> publish(GlanceSnapshot snapshot) async =>
+  Future<void> publish(GlanceSnapshot snapshot, {bool redraw = true}) async =>
       throw StateError('no widget extension');
 }
 

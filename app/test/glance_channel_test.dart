@@ -47,6 +47,38 @@ void main() {
     expect(GlanceSnapshot.fromJson(json as Map<String, Object?>), snapshot);
   });
 
+  test('without redraw, only stores the snapshot', () async {
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(ChannelGlancePublisher.glanceChannel, (
+      call,
+    ) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(
+        ChannelGlancePublisher.glanceChannel,
+        null,
+      ),
+    );
+
+    await const ChannelGlancePublisher().publish(
+      GlanceSnapshot(
+        generatedAt: DateTime(2026, 12, 2),
+        valueText: '--',
+        unitLabel: 'mg/dL',
+        isStale: true,
+        targetLow: 70,
+        targetHigh: 180,
+      ),
+      redraw: false,
+    );
+
+    expect(calls.single.method, 'store');
+  });
+
   test('a missing native side surfaces as an error', () async {
     await expectLater(
       const ChannelGlancePublisher().publish(

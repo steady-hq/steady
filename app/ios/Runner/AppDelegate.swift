@@ -149,7 +149,8 @@ import WidgetKit
   /// - `publish(json)` keeps the widgets' snapshot (`GlanceSnapshot.toJson`
   ///   in steady_core) in the keychain group shared with the SteadyWidgets
   ///   extension (SharedGlanceStore.swift), asks WidgetKit to redraw them,
-  ///   and updates the live view if it is running;
+  ///   and updates the live view if it is running; `store(json)` does the
+  ///   same without the redraw;
   /// - `liveSupport()`, `liveShow(json)` and `liveEnd()` drive the live
   ///   view on the Lock Screen and in the Dynamic Island
   ///   (LiveGlanceActivity.swift, live_activity_channel.dart).
@@ -157,11 +158,15 @@ import WidgetKit
     let channel = FlutterMethodChannel(name: "steady/glance", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
       switch (call.method, call.arguments) {
-      case ("publish", let json as String):
+      case ("publish", let json as String), ("store", let json as String):
         var stored: FlutterError?
         do {
           try SharedGlanceStore.write(json)
-          WidgetCenter.shared.reloadTimelines(ofKind: "SteadyGlucose")
+          // Only `publish` redraws: outside the app every reload spends
+          // the widgets' daily budget (WidgetRedrawGate in Dart decides).
+          if call.method == "publish" {
+            WidgetCenter.shared.reloadTimelines(ofKind: "SteadyGlucose")
+          }
         } catch {
           stored = FlutterError(code: "glance_store", message: "\(error)", details: nil)
         }

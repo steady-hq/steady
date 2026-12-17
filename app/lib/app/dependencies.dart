@@ -232,7 +232,7 @@ class AppDependencies {
       locale: kIsWeb ? 'unknown' : Platform.localeName,
       timeZone: _timeZone(clock()),
       onDispose: storage.close,
-      glance: _platformGlance(),
+      glance: _gatedGlance(clock, support, log),
       liveActivityHost: _platformLiveActivity(),
       flags: flags,
       flagStore: flagStore,
@@ -765,6 +765,26 @@ class AppDependencies {
 const _storageChannel = MethodChannel('steady/storage');
 
 /// The widgets' channel on iOS and Android; nothing elsewhere (tests).
+/// The real app's widgets: redrawn only as often as their refresh budget
+/// allows while the app is not on screen (see [WidgetRedrawGate]).
+GlancePublisher _gatedGlance(
+  Clock clock,
+  Directory? support,
+  DiagnosticsLog log,
+) => GatedGlancePublisher(
+  inner: _platformGlance(),
+  gate: WidgetRedrawGate(
+    store: support == null
+        ? InMemorySecretStore()
+        : FileKeyValueStore(File('${support.path}/widget_redraws.json')),
+    clock: clock,
+  ),
+  // A background wake-up's own short-lived engine has no lifecycle state.
+  inFront: () =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+  log: log,
+);
+
 GlancePublisher _platformGlance() =>
     !kIsWeb && (Platform.isIOS || Platform.isAndroid)
     ? const ChannelGlancePublisher()
