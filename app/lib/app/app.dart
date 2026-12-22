@@ -52,12 +52,14 @@ class _SteadyAppState extends State<SteadyApp> with WidgetsBindingObserver {
         (store: deps.sleepImport, enable: i.enable),
     ],
     askAll: deps.askHealthReads,
-    openSettings: switch (deps.healthAccessUrl) {
-      null => null,
-      final url => () async {
-        await deps.openUrl(url);
-      },
-    },
+    openSettings:
+        deps.openHealthAccess ??
+        switch (deps.healthAccessUrl) {
+          null => null,
+          final url => () async {
+            await deps.openUrl(url);
+          },
+        },
     log: deps.log,
   );
   GoRouter? _router;

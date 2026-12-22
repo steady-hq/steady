@@ -173,7 +173,7 @@ void main() {
       keeper.start();
       await settle();
 
-      expect(log.lines, ['live view: turned off in iOS Settings']);
+      expect(log.lines, ['live view: turned off in the system settings']);
     });
 
     test('shows the empty view when there is no reading yet', () async {
@@ -217,7 +217,10 @@ void main() {
           loaded: true,
         ),
       );
-      expect(cubit.state.subtitle, LiveActivityCopy.subtitle);
+      expect(
+        cubit.state.subtitle(LiveActivityCopy.ios),
+        LiveActivityCopy.ios.subtitle,
+      );
 
       await cubit.setEnabled(true);
       await Future<void>.delayed(Duration.zero);
@@ -234,13 +237,41 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(cubit.state.available, isTrue);
-      expect(cubit.state.subtitle, LiveActivityCopy.turnedOff);
+      expect(
+        cubit.state.subtitle(LiveActivityCopy.ios),
+        LiveActivityCopy.ios.turnedOff,
+      );
 
       // Turned on in the system meanwhile.
       host.supported = LiveActivitySupport.available;
       await cubit.recheck();
-      expect(cubit.state.subtitle, LiveActivityCopy.subtitle);
+      expect(
+        cubit.state.subtitle(LiveActivityCopy.ios),
+        LiveActivityCopy.ios.subtitle,
+      );
       await cubit.close();
+    });
+
+    test('Android words it as a quiet notification', () {
+      const off = LiveActivityView(
+        support: LiveActivitySupport.turnedOffInSystem,
+        loaded: true,
+      );
+      const on = LiveActivityView(
+        support: LiveActivitySupport.available,
+        loaded: true,
+        enabled: true,
+      );
+      expect(
+        off.subtitle(LiveActivityCopy.android),
+        'Notifications are off for Steady',
+      );
+      expect(on.subtitle(LiveActivityCopy.android), contains('never a sound'));
+      expect(LiveActivityCopy.android.footer, isNot(contains('iOS')));
+      expect(
+        LiveActivityCopy.android.footer,
+        isNot(contains('Dynamic Island')),
+      );
     });
   });
 }

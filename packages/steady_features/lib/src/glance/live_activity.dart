@@ -8,8 +8,8 @@ import '../sources/sources_cubit.dart';
 import 'glance_feed.dart';
 
 /// Keeps the live glucose view on the Lock Screen and in the Dynamic
-/// Island (an iOS Live Activity) in step with the person's choice in
-/// Settings.
+/// Island (an iOS Live Activity), or in a quiet ongoing notification on
+/// Android, in step with the person's choice in Settings.
 ///
 /// The view can only be started while the app is in front, so it is
 /// started when the switch is turned on and whenever the app comes to the
@@ -68,7 +68,7 @@ final class LiveActivityKeeper {
       final support = await host.support();
       if (support != LiveActivitySupport.available) {
         if (support == LiveActivitySupport.turnedOffInSystem) {
-          log?.add('live view', 'turned off in iOS Settings');
+          log?.add('live view', 'turned off in the system settings');
         }
         return;
       }
@@ -101,24 +101,50 @@ final class LiveActivityKeeper {
   }
 }
 
-/// Wording for the live view's switch in Settings.
-abstract final class LiveActivityCopy {
+/// Wording for the live view's switch in Settings, per system: a Live
+/// Activity on iOS, a quiet ongoing notification on Android.
+@immutable
+final class LiveActivityCopy {
+  const LiveActivityCopy._({
+    required this.header,
+    required this.subtitle,
+    required this.turnedOff,
+    required this.footer,
+  });
+
+  static const ios = LiveActivityCopy._(
+    header: 'Lock Screen',
+    subtitle: 'Also in the Dynamic Island',
+    turnedOff: 'Turned off in iOS Settings',
+    footer:
+        'Shows your latest reading and its trend on the Lock Screen. It '
+        'updates when Steady gets new readings, which iOS may delay while '
+        'Steady is closed.',
+  );
+
+  static const android = LiveActivityCopy._(
+    header: 'Lock screen',
+    subtitle: 'A quiet notification, never a sound',
+    turnedOff: 'Notifications are off for Steady',
+    footer:
+        'Shows your latest reading and its trend on the lock screen and in '
+        'your notifications. It updates when Steady gets new readings, '
+        'which Android may delay while Steady is closed.',
+  );
+
   /// The section's header.
-  static const header = 'Lock Screen';
+  final String header;
 
   static const title = 'Live reading';
 
   /// Under the title.
-  static const subtitle = 'Also in the Dynamic Island';
+  final String subtitle;
 
-  /// Under the title when the system has Live Activities off for Steady.
-  static const turnedOff = 'Turned off in iOS Settings';
+  /// Under the title when the system has the view off for Steady.
+  final String turnedOff;
 
   /// Under the section.
-  static const footer =
-      'Shows your latest reading and its trend on the Lock Screen. It '
-      'updates when Steady gets new readings, which iOS may delay while '
-      'Steady is closed.';
+  final String footer;
 }
 
 /// The switch's state.
@@ -139,9 +165,10 @@ final class LiveActivityView {
   /// The row is hidden where the phone has no live view.
   bool get available => support != LiveActivitySupport.unsupported;
 
-  String get subtitle => switch (support) {
-    LiveActivitySupport.turnedOffInSystem => LiveActivityCopy.turnedOff,
-    LiveActivitySupport.available => LiveActivityCopy.subtitle,
+  /// What goes under the title, in [copy]'s wording.
+  String subtitle(LiveActivityCopy copy) => switch (support) {
+    LiveActivitySupport.turnedOffInSystem => copy.turnedOff,
+    LiveActivitySupport.available => copy.subtitle,
     LiveActivitySupport.unsupported => '',
   };
 

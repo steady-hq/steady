@@ -48,3 +48,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Health Connect's permission sheet and features, for asking reads,
+    // older history and background reads in one sheet (MainActivity). The
+    // same version the health plugin ships, so the app gains no code.
+    implementation("androidx.health.connect:connect-client:1.2.0-alpha06")
+}

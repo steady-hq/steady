@@ -506,8 +506,8 @@ final class HealthChoice {
 /// "Choose in Apple Health". The first time it shows the store's sheet
 /// for glucose, sleep, workouts and steps at once ([askAll]), connects
 /// the store's glucose next to any primary and turns on each read. After
-/// that, Apple's rules leave the choice to the system settings, which
-/// [openSettings] opens; where there is no such page (Health Connect) it
+/// that, the choice is made in the system settings (iOS) or Health
+/// Connect, which [openSettings] opens; where there is no such page it
 /// asks again.
 final class HealthChoiceCubit extends Cubit<HealthChoice> {
   HealthChoiceCubit({

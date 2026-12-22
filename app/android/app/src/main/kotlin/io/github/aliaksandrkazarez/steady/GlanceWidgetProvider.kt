@@ -59,20 +59,84 @@ class GlanceWidgetProvider : AppWidgetProvider() {
         private const val ACTION_TICK = "io.github.aliaksandrkazarez.steady.GLANCE_TICK"
         private const val MAX_GAP_MS = 20 * 60 * 1000L
 
+        /** Keeps [json] and redraws the widgets and the live reading. */
         fun publish(context: Context, json: String) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putString(KEY, json).apply()
+            store(context, json)
             updateAll(context)
         }
 
-        fun updateAll(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, GlanceWidgetProvider::class.java))
-            for (id in ids) draw(context, manager, id)
-            if (ids.isNotEmpty()) scheduleNext(context)
+        /** Keeps [json] for the next redraw. */
+        fun store(context: Context, json: String) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putString(KEY, json).commit()
         }
 
-        private fun read(context: Context): JSONObject? = try {
+        fun updateAll(context: Context) {
+            val ids = widgetIds(context)
+            val manager = AppWidgetManager.getInstance(context)
+            for (id in ids) draw(context, manager, id)
+            LiveGlanceNotification.refresh(context)
+            if (ids.isNotEmpty() || LiveGlanceNotification.isOn(context)) scheduleNext(context)
+        }
+
+        /** The widgets on the home and lock screens. */
+        fun widgetIds(context: Context): IntArray =
+            AppWidgetManager.getInstance(context)
+                .getAppWidgetIds(ComponentName(context, GlanceWidgetProvider::class.java))
+
+        /** What the live reading shows at [now], from the same snapshot. */
+        class LiveView(val title: String, val text: String, val chip: String?, val chart: Bitmap?)
+
+        fun liveView(context: Context, glance: JSONObject?, now: Long): LiveView {
+            val m = glance?.let { moment(it, now) }
+            val hasValue = glance != null && !glance.isNull("readingTime")
+            val age = m?.optString("ageText") ?: "Open Steady to start"
+            if (glance == null || !hasValue) return LiveView("Glucose", age, null, null)
+            val stale = m?.optBoolean("isStale") ?: glance.optBoolean("isStale")
+            val value = "${glance.optString("valueText")} ${glance.optString("unitLabel")}"
+            val arrow = if (stale) "" else arrowFor(glance.optString("trend"))
+            val title = if (arrow.isEmpty()) value else "$value $arrow"
+            val dark = (context.resources.configuration.uiMode and
+                Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            val palette = Palette(dark)
+            val band = if (glance.isNull("band")) null else glance.optString("band")
+            val density = context.resources.displayMetrics.density
+            val size = (64 * density).toInt()
+            val tile = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(tile)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.background }
+            canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), 12 * density, 12 * density, paint)
+            val pad = (8 * density).toInt()
+            // The tile is small: fit the scale to the target band and the
+            // readings, not the widget's wider chart range.
+            val fitted = JSONObject(glance.toString())
+            var low = glance.getDouble("targetLow")
+            var high = glance.getDouble("targetHigh")
+            val points = glance.optJSONArray("last3Hours")
+            if (points != null) {
+                for (i in 0 until points.length()) {
+                    val v = points.getJSONArray(i).getDouble(1)
+                    low = min(low, v)
+                    high = max(high, v)
+                }
+            }
+            fitted.put("chartLow", low - 10).put("chartHigh", high + 10)
+            val curve = chart(fitted, now, size - 2 * pad, size - 2 * pad, density, palette, stale, band)
+            canvas.drawBitmap(curve, pad.toFloat(), pad.toFloat(), null)
+            val chip = if (stale) null else glance.optString("valueText") + (if (arrow.isEmpty()) "" else arrow)
+            return LiveView(title, age, chip, tile)
+        }
+
+        private fun arrowFor(trend: String?): String = when (trend) {
+            "risingFast" -> "↑"
+            "rising" -> "↗"
+            "flat" -> "→"
+            "falling" -> "↘"
+            "fallingFast" -> "↓"
+            else -> ""
+        }
+
+        fun read(context: Context): JSONObject? = try {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getString(KEY, null)?.let { JSONObject(it) }
         } catch (e: Exception) {
@@ -129,14 +193,7 @@ class GlanceWidgetProvider : AppWidgetProvider() {
             views.setTextColor(R.id.glance_value, if (stale) palette.tertiary else palette.forBand(band))
             views.setTextViewText(R.id.glance_unit, glance?.optString("unitLabel") ?: "")
             views.setTextColor(R.id.glance_unit, palette.tertiary)
-            val arrow = if (stale) "" else when (glance?.optString("trend")) {
-                "risingFast" -> "↑"
-                "rising" -> "↗"
-                "flat" -> "→"
-                "falling" -> "↘"
-                "fallingFast" -> "↓"
-                else -> ""
-            }
+            val arrow = if (stale) "" else arrowFor(glance?.optString("trend"))
             views.setTextViewText(R.id.glance_trend, arrow)
             views.setTextColor(R.id.glance_trend, palette.primary)
             views.setViewVisibility(R.id.glance_trend, if (arrow.isEmpty()) View.GONE else View.VISIBLE)

@@ -62,6 +62,7 @@ class AppDependencies {
     this.exportTarget,
     WorkoutImportStore? glucoseExport,
     this.healthAccessUrl,
+    this.openHealthAccess,
     this.askHealthReads,
     UrlOpener? openUrl,
     PageOpener? openPage,
@@ -234,9 +235,12 @@ class AppDependencies {
           : HealthGlucoseExportTarget(gateway: health.gateway),
       glucoseExport: storage.glucoseExport,
       // Health access is changed in the Settings app on iOS, which opens
-      // at Steady's own page; Health Connect has no such link.
+      // at Steady's own page, and in Health Connect on Android.
       healthAccessUrl: !kIsWeb && Platform.isIOS
           ? Uri.parse('app-settings:')
+          : null,
+      openHealthAccess: !kIsWeb && Platform.isAndroid
+          ? openHealthConnectAccess
           : null,
       askHealthReads: health?.gateway.requestReadAccess,
       log: log,
@@ -377,6 +381,10 @@ class AppDependencies {
   /// Opens the system page where health access is changed; null where
   /// there is none.
   final Uri? healthAccessUrl;
+
+  /// Opens the page where health access is changed, where it is not a
+  /// link (Health Connect); null elsewhere.
+  final Future<void> Function()? openHealthAccess;
 
   /// Shows the health store's one sheet for glucose, sleep, workouts and
   /// steps ("Choose in Apple Health" the first time); null where there is
@@ -630,7 +638,7 @@ class AppDependencies {
     _sync.start();
     glanceFeed.start();
     liveActivity.start();
-    if (!kIsWeb && Platform.isIOS) {
+    if (!kIsWeb && (Platform.isIOS || Platform.isAndroid)) {
       // Whether the app is open comes from the system with each wake-up,
       // not from Flutter's lifecycle state (see [appInFront]).
       answerBackgroundRefresh(({required inFront, required reason}) {
@@ -808,8 +816,10 @@ GlancePublisher _platformGlance() =>
     ? const ChannelGlancePublisher()
     : const NoopGlancePublisher();
 
-/// The live view exists only on iOS.
-LiveActivityHost _platformLiveActivity() => !kIsWeb && Platform.isIOS
+/// The live view: a Live Activity on iOS, a quiet ongoing notification on
+/// Android.
+LiveActivityHost _platformLiveActivity() =>
+    !kIsWeb && (Platform.isIOS || Platform.isAndroid)
     ? const ChannelLiveActivityHost()
     : const NoLiveActivityHost();
 
@@ -856,6 +866,7 @@ Future<HealthGlucoseSource?> _healthSource(
   final source = HealthGlucoseSource(
     gateway: PluginHealthGateway(
       appleSaver: saveGlucoseOverChannel,
+      healthConnectRequester: requestHealthConnectPermissions,
       clock: clock,
     ),
     clock: clock,

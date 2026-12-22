@@ -11,8 +11,9 @@ Future<void> main() async {
 
 /// Run by a short-lived engine with no screen when the phone wakes Steady
 /// in the background, for new glucose in Apple Health or a background app
-/// refresh (BackgroundWake in AppDelegate.swift): one sync of the active
-/// source, a new snapshot for the widgets, then done.
+/// refresh (BackgroundWake in AppDelegate.swift, RefreshJob on Android):
+/// one sync of the active source, a new snapshot for the widgets and the
+/// live reading, then done.
 @pragma('vm:entry-point')
 Future<void> backgroundRefresh() async {
   WidgetsFlutterBinding.ensureInitialized();

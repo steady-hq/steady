@@ -1,13 +1,15 @@
 import 'package:flutter/services.dart';
 
 /// `steady/background`: how the phone's background wake-ups reach Dart
-/// (`BackgroundWake` in ios/Runner/AppDelegate.swift).
+/// (`BackgroundWake` in ios/Runner/AppDelegate.swift, `RefreshJob` in
+/// the Android app).
 ///
 /// The native side calls `refresh({inFront, reason})` on the app's engine
-/// when HealthKit has new glucose or iOS runs a background app refresh:
-/// `inFront` is whether the app is open on screen, from the system
-/// (`UIApplication.applicationState`), and `reason` names the wake-up
-/// (`health` or `task`). A short-lived background engine calls `done`
+/// when HealthKit has new glucose, iOS runs a background app refresh or
+/// Android runs the periodic refresh job: `inFront` is whether the app is
+/// open on screen, from the system (`UIApplication.applicationState`, the
+/// activity's state on Android), and `reason` names the wake-up (`health`,
+/// `task` or `job`). A short-lived background engine calls `done`
 /// back when it has finished.
 const backgroundChannel = MethodChannel('steady/background');
 

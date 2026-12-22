@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -300,12 +302,38 @@ class _FromHealthSection extends StatelessWidget {
 
 /// The live reading on the Lock Screen and in the Dynamic Island, where
 /// the phone has it; nothing elsewhere.
-class _LiveActivitySection extends StatelessWidget {
+class _LiveActivitySection extends StatefulWidget {
   const _LiveActivitySection();
+
+  @override
+  State<_LiveActivitySection> createState() => _LiveActivitySectionState();
+}
+
+class _LiveActivitySectionState extends State<_LiveActivitySection> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Back from the notification prompt or the system settings: the
+    // system may allow the view now, or no longer.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(context.read<LiveActivityCubit>().recheck()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = context.steady;
+    final copy = defaultTargetPlatform == TargetPlatform.android
+        ? LiveActivityCopy.android
+        : LiveActivityCopy.ios;
     return BlocBuilder<LiveActivityCubit, LiveActivityView>(
       builder: (context, view) {
         if (!view.available) return const SizedBox.shrink();
@@ -313,12 +341,12 @@ class _LiveActivitySection extends StatelessWidget {
         return Padding(
           padding: EdgeInsets.only(top: t.space.xxl),
           child: GroupedSection(
-            header: LiveActivityCopy.header,
-            footer: LiveActivityCopy.footer,
+            header: copy.header,
+            footer: copy.footer,
             children: [
               GroupedRow(
                 title: LiveActivityCopy.title,
-                subtitle: view.subtitle,
+                subtitle: view.subtitle(copy),
                 trailing: Semantics(
                   child: CupertinoSwitch(
                     key: const Key('settings.liveActivity'),

@@ -181,6 +181,7 @@ void main() {
     });
 
     testWidgets('settings: live reading on the Lock Screen', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       await usePhoneSurface(tester);
       await tester.pumpSteadyApp(
         dependencies: fakeDependencies(
@@ -191,6 +192,31 @@ void main() {
       await tester.tapKey('tab.settings');
       await shot(tester, 'settings_live_activity');
       await tester.unmountApp();
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('settings: live reading as an Android notification', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await usePhoneSurface(tester);
+      await tester.pumpSteadyApp(
+        dependencies: fakeDependencies(
+          settings: onboarded.copyWith(liveActivity: true),
+          liveActivity: RecordingLiveActivityHost(),
+        ),
+      );
+      await tester.tapKey('tab.settings');
+      final live = find.byKey(const Key('settings.liveActivity'));
+      await reveal(tester, live);
+      // The header too, not just the switch.
+      await tester.ensureVisible(live);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 160));
+      await tester.pumpAndSettle();
+      expect(find.text(LiveActivityCopy.android.footer), findsOneWidget);
+      await shot(tester, 'settings_live_activity_android');
+      await tester.unmountApp();
+      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('settings with no source', (tester) async {

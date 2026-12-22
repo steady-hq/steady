@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Updated by the app and at each change of the age line, not on a timer. -->
+<!-- Updated by the app, by the background refresh and at each change of
+     the age line, not on a timer. Also offered on the lock screen
+     (keyguard), where the phone has lock screen widgets. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/glance_widget_description"
     android:initialLayout="@layout/glance_widget"
@@ -11,4 +13,4 @@
     android:minResizeHeight="110dp"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen|keyguard" />

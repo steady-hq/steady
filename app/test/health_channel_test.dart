@@ -59,4 +59,37 @@ void main() {
       ),
     );
   });
+
+  group('Android', () {
+    test('asks Health Connect for all permissions in one call', () async {
+      final calls = <MethodCall>[];
+      messenger.setMockMethodCallHandler(healthChannel, (call) async {
+        calls.add(call);
+        return [HealthConnectPermissions.glucose];
+      });
+      final granted = await requestHealthConnectPermissions(
+        HealthConnectPermissions.forReads([HealthConnectRead.glucose]),
+      );
+      expect(calls.single.method, 'requestPermissions');
+      expect(calls.single.arguments, [
+        HealthConnectPermissions.glucose,
+        HealthConnectPermissions.history,
+        HealthConnectPermissions.background,
+      ]);
+      expect(granted, {HealthConnectPermissions.glucose});
+    });
+
+    test('opens Health Connect, and a refusal is no crash', () async {
+      messenger.setMockMethodCallHandler(healthChannel, (call) async {
+        expect(call.method, 'openHealthAccess');
+        return true;
+      });
+      expect(await openHealthConnectAccess(), isTrue);
+
+      messenger.setMockMethodCallHandler(healthChannel, (call) async {
+        throw PlatformException(code: 'error', message: 'Permission Denial');
+      });
+      expect(await openHealthConnectAccess(), isFalse);
+    });
+  });
 }

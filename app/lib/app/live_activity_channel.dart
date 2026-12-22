@@ -5,13 +5,14 @@ import 'package:steady_core/steady_core.dart';
 
 import 'glance_channel.dart';
 
-/// The live glucose view on iOS (`LiveGlanceActivity` in
-/// ios/Runner/AppDelegate.swift), over the widgets' `steady/glance`
-/// channel:
+/// The live glucose view (`LiveGlanceActivity` on iOS, the quiet ongoing
+/// notification `LiveGlanceNotification` on Android), over the widgets'
+/// `steady/glance` channel:
 ///
 /// - `liveSupport()` answers `unsupported`, `turnedOff` or `available`;
 /// - `liveShow(json)` updates the running view with the snapshot, or
-///   starts one, and answers what it did;
+///   starts one (on Android first asking to post notifications), and
+///   answers what it did;
 /// - `liveEnd()` ends it.
 ///
 /// Every `publish` on the same channel also updates a running view, so

@@ -19,6 +19,7 @@ import 'src/plugin_health_gateway.dart';
 export 'src/activity_mapping.dart' show mapActivityRecords;
 export 'src/glucose_mapping.dart';
 export 'src/health_activity_source.dart';
+export 'src/health_connect_permissions.dart';
 export 'src/health_diagnostics.dart';
 export 'src/health_gateway.dart';
 export 'src/health_glucose_export.dart';

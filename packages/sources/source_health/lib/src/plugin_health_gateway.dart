@@ -5,6 +5,7 @@ import 'package:health/health.dart';
 import 'package:steady_core/steady_core.dart';
 
 import 'glucose_save.dart';
+import 'health_connect_permissions.dart';
 import 'health_gateway.dart';
 
 /// [HealthGateway] over the `health` plugin (HealthKit on iOS, Health
@@ -15,10 +16,15 @@ import 'health_gateway.dart';
 /// Glucose is saved with sync tags ([GlucoseSave]) so the store keeps one
 /// sample per reading. On iOS the plugin drops them, so [appleSaver] (the
 /// app's `steady/health` channel) saves there instead when given.
+///
+/// On Android, [healthConnectRequester] (the same channel) asks for reads
+/// in one Health Connect sheet together with older history and background
+/// reads, which the plugin can only ask for in sheets of their own.
 final class PluginHealthGateway implements HealthGateway {
   PluginHealthGateway({
     Health? health,
     this.appleSaver,
+    this.healthConnectRequester,
     this.clock = systemClock,
     bool? ios,
   }) : _health = health ?? Health(),
@@ -31,6 +37,10 @@ final class PluginHealthGateway implements HealthGateway {
   /// Saves tagged glucose to Apple Health; null leaves it to the plugin,
   /// which saves untagged samples there.
   final GlucoseSaver? appleSaver;
+
+  /// Asks Health Connect for permission names in one sheet; null leaves
+  /// asking to the plugin.
+  final HealthConnectPermissionRequester? healthConnectRequester;
 
   /// Stamps each save's sync version.
   final Clock clock;
@@ -72,8 +82,27 @@ final class PluginHealthGateway implements HealthGateway {
     };
   }
 
+  /// Whether reads are asked for in one Health Connect sheet of the
+  /// app's own ([healthConnectRequester]).
+  bool get _asksHealthConnect => !_ios && healthConnectRequester != null;
+
+  /// Asks Health Connect for [reads], older history and background reads
+  /// in one sheet.
+  Future<bool> _askHealthConnect(List<HealthConnectRead> reads) async {
+    await _configure();
+    return _guard(() async {
+      final granted = await healthConnectRequester!(
+        HealthConnectPermissions.forReads(reads),
+      );
+      return HealthConnectPermissions.grantedAnyRead(granted);
+    });
+  }
+
   @override
   Future<bool> requestAccess() async {
+    if (_asksHealthConnect) {
+      return _askHealthConnect(const [HealthConnectRead.glucose]);
+    }
     await _configure();
     return _guard(
       () => _health.requestAuthorization(
@@ -85,6 +114,7 @@ final class PluginHealthGateway implements HealthGateway {
 
   @override
   Future<bool> requestReadAccess() async {
+    if (_asksHealthConnect) return _askHealthConnect(HealthConnectRead.values);
     await _configure();
     final types = _available([
       _glucose,
