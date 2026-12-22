@@ -79,6 +79,27 @@ void main() {
     );
   });
 
+  test('whether the app is open comes from the system, not Flutter', () {
+    // Flutter's lifecycle state can stay "resumed" in the background;
+    // trusting it skipped the background sync and spent the widgets'
+    // refresh budget.
+    final deps = File('lib/app/dependencies.dart').readAsStringSync();
+    expect(deps, isNot(contains('lifecycleState ==')));
+    expect(deps, contains('inFront: appInFront'));
+    expect(
+      appDelegate,
+      contains('arguments: ["inFront": state == .active, "reason": reason]'),
+    );
+    expect(
+      appDelegate,
+      matches(
+        RegExp(
+          r'case "inFront":\s*result\(UIApplication\.shared\.applicationState == \.active\)',
+        ),
+      ),
+    );
+  });
+
   test('widgets are reloaded only on publish, never on store', () {
     // Unconditional reloads spend the widgets' refresh budget; see
     // WidgetRedrawGate in steady_features.

@@ -105,16 +105,21 @@ final class GatedGlancePublisher implements GlancePublisher {
   final GlancePublisher inner;
   final WidgetRedrawGate gate;
 
-  /// Whether the app is open on screen right now.
-  final bool Function() inFront;
+  /// Whether the app is open on screen right now, as the system says.
+  final Future<bool> Function() inFront;
   final DiagnosticsSink? log;
 
   @override
   Future<void> publish(GlanceSnapshot snapshot, {bool redraw = true}) async {
-    final front = inFront();
+    final front = redraw && await inFront();
     final allowed = redraw && await gate.allow(snapshot, inFront: front);
-    if (redraw && !allowed && !front) {
-      log?.add('widgets', 'background: no redraw (unchanged or too soon)');
+    if (redraw && !front) {
+      log?.add(
+        'widgets',
+        allowed
+            ? 'background: widgets redrawn'
+            : 'background: no redraw (unchanged or too soon)',
+      );
     }
     await inner.publish(snapshot, redraw: allowed);
   }

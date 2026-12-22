@@ -112,7 +112,7 @@ void main() {
     GatedGlancePublisher publisher() => GatedGlancePublisher(
       inner: inner,
       gate: gate(),
-      inFront: () => front,
+      inFront: () async => front,
       log: log,
     );
 
@@ -130,7 +130,10 @@ void main() {
 
       expect(inner.published.map((s) => s.valueText), ['110', '118']);
       expect(inner.redraws, [true, false]);
-      expect(log.lines.single, contains('no redraw'));
+      expect(log.lines, [
+        'widgets: background: widgets redrawn',
+        'widgets: background: no redraw (unchanged or too soon)',
+      ]);
     });
 
     test('a publish without redraw never redraws', () async {

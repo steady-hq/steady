@@ -122,6 +122,8 @@ import WidgetKit
     let channel = FlutterMethodChannel(name: "steady/app", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
       switch call.method {
+      case "inFront":
+        result(UIApplication.shared.applicationState == .active)
       case "version":
         let info = Bundle.main.infoDictionary ?? [:]
         result([
@@ -277,7 +279,7 @@ final class BackgroundWake {
         task.setTaskCompleted(success: ok)
       }
       task.expirationHandler = { end(false) }
-      self.refresh { end(true) }
+      self.refresh(reason: "task") { end(true) }
     }
     NotificationCenter.default.addObserver(
       forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
@@ -306,7 +308,7 @@ final class BackgroundWake {
         completion()
         return
       }
-      DispatchQueue.main.async { self.refresh(completion) }
+      DispatchQueue.main.async { self.refresh(reason: "health", completion) }
     }
     query = observer
     store.execute(observer)
@@ -317,7 +319,11 @@ final class BackgroundWake {
 
   /// Refreshes the widgets, then calls [completion] once, at the latest
   /// after [timeLimit] (iOS gives a woken app about 30 seconds).
-  private func refresh(_ completion: @escaping () -> Void) {
+  private func refresh(reason: String, _ completion: @escaping () -> Void) {
+    let state = UIApplication.shared.applicationState
+    NSLog(
+      "Steady: background wake (\(reason)), app state \(state.rawValue), engine \(mainChannel == nil ? "none" : "running")"
+    )
     var called = false
     let finish = {
       if called { return }
@@ -328,8 +334,12 @@ final class BackgroundWake {
     if let channel = mainChannel {
       // While the app's own Dart code is still starting the call is not
       // answered yet; its start-up sync writes a snapshot anyway.
-      channel.invokeMethod("refresh", arguments: nil) { _ in finish() }
-    } else if UIApplication.shared.applicationState == .background {
+      // Whether the app is on screen comes from here: Flutter's own
+      // lifecycle state can still say "resumed" in the background.
+      channel.invokeMethod(
+        "refresh", arguments: ["inFront": state == .active, "reason": reason]
+      ) { _ in finish() }
+    } else if state == .background {
       runHeadless(finish)
     } else {
       // Launching into the foreground: the app engine syncs as it starts.

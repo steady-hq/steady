@@ -10,11 +10,11 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   const codec = StandardMethodCodec();
 
-  Future<ByteData?> send(String method) {
+  Future<ByteData?> send(String method, [Object? arguments]) {
     final reply = Completer<ByteData?>();
     messenger.handlePlatformMessage(
       backgroundChannel.name,
-      codec.encodeMethodCall(MethodCall(method)),
+      codec.encodeMethodCall(MethodCall(method, arguments)),
       reply.complete,
     );
     return reply.future;
@@ -24,7 +24,7 @@ void main() {
 
   test('a wake-up runs the refresh and answers when it is done', () async {
     var runs = 0;
-    answerBackgroundRefresh(() async {
+    answerBackgroundRefresh(({required inFront, required reason}) async {
       await Future<void>.delayed(const Duration(milliseconds: 5));
       runs++;
     });
@@ -35,9 +35,26 @@ void main() {
     expect(codec.decodeEnvelope(reply!), isNull);
   });
 
+  test('whether the app is open comes from the native side', () async {
+    final seen = <(bool, String)>[];
+    answerBackgroundRefresh(
+      ({required inFront, required reason}) async =>
+          seen.add((inFront, reason)),
+    );
+
+    await send('refresh', {'inFront': false, 'reason': 'task'});
+    await send('refresh', {'inFront': true, 'reason': 'health'});
+    // An older native side sends nothing: counted as in the background.
+    await send('refresh');
+
+    expect(seen, [(false, 'task'), (true, 'health'), (false, 'wake')]);
+  });
+
   test('other calls are not answered as a refresh', () async {
     var runs = 0;
-    answerBackgroundRefresh(() async => runs++);
+    answerBackgroundRefresh(
+      ({required inFront, required reason}) async => runs++,
+    );
 
     final reply = await send('something');
 

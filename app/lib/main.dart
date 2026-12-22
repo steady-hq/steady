@@ -18,7 +18,8 @@ Future<void> backgroundRefresh() async {
   WidgetsFlutterBinding.ensureInitialized();
   AppDependencies? deps;
   try {
-    deps = await AppDependencies.production();
+    deps = await AppDependencies.production(restoreBackgroundLog: false);
+    deps.log.add('widgets', 'wake in a background copy of the app');
     await deps.refreshWidgets().timeout(const Duration(seconds: 20));
   } on Object catch (e) {
     deps?.log.add('widgets', 'background refresh failed: $e');

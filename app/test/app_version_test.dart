@@ -66,4 +66,17 @@ void main() {
       expect(versionLabel({'build': '7'}), isNull);
     });
   });
+
+  group('appInFront', () {
+    test('is what the system says', () async {
+      answer((call) async => call.method == 'inFront' ? false : null);
+      expect(await appInFront(), isFalse);
+      answer((call) async => call.method == 'inFront' ? true : null);
+      expect(await appInFront(), isTrue);
+    });
+
+    test('is false without a native side', () async {
+      expect(await appInFront(), isFalse);
+    });
+  });
 }

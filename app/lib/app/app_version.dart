@@ -63,3 +63,18 @@ Future<({String system, String model})> installedDevice({
     model: _text(info?['model']) ?? 'unknown',
   );
 }
+
+/// Whether the app is open on screen, as the system says
+/// (`UIApplication.applicationState == .active`, `inFront()` on
+/// `steady/app`). Flutter's own lifecycle state can be wrong after a
+/// background launch or when the system skips a scene transition, and a
+/// wrong "in front" spends the widgets' refresh budget and skips syncs.
+/// False when the platform has no answer (tests, Android, a background
+/// copy of the app).
+Future<bool> appInFront({MethodChannel channel = appChannel}) async {
+  try {
+    return await channel.invokeMethod<bool>('inFront') ?? false;
+  } on Object {
+    return false;
+  }
+}

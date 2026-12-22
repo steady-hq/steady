@@ -22,6 +22,7 @@ import 'app_version.dart';
 import 'content.dart';
 import 'file_key_value_store.dart';
 import 'background_channel.dart';
+import 'background_log.dart';
 import 'glance_channel.dart';
 import 'health_channel.dart';
 import 'live_activity_channel.dart';
@@ -133,7 +134,15 @@ class AppDependencies {
   /// The real app: SQLite storage in the app support directory, excluded
   /// from backups. If the database cannot be opened the app still starts,
   /// on in-memory storage, and says so in the diagnostics log.
-  static Future<AppDependencies> production({Clock clock = systemClock}) async {
+  ///
+  /// The `widgets` lines of the log are also kept in a file
+  /// ([BackgroundLogFile]); with [restoreBackgroundLog] (the app, not a
+  /// background wake-up) the lines kept by earlier runs come back into the
+  /// log.
+  static Future<AppDependencies> production({
+    Clock clock = systemClock,
+    bool restoreBackgroundLog = true,
+  }) async {
     final log = DiagnosticsLog(clock: clock);
     SteadyStorage storage;
     Directory? support;
@@ -147,6 +156,13 @@ class AppDependencies {
     } on Object catch (e) {
       log.add('storage', 'could not open the database, using memory: $e');
       storage = await SteadyStorage.inMemory();
+    }
+    if (support != null) {
+      final kept = BackgroundLogFile(
+        File('${support.path}/background_log.txt'),
+      );
+      if (restoreBackgroundLog) await kept.restoreInto(log);
+      kept.follow(log);
     }
     final content = support == null
         ? null
@@ -615,13 +631,15 @@ class AppDependencies {
     glanceFeed.start();
     liveActivity.start();
     if (!kIsWeb && Platform.isIOS) {
-      answerBackgroundRefresh(
-        () => refreshWidgets(
-          inFront:
-              WidgetsBinding.instance.lifecycleState ==
-              AppLifecycleState.resumed,
-        ),
-      );
+      // Whether the app is open comes from the system with each wake-up,
+      // not from Flutter's lifecycle state (see [appInFront]).
+      answerBackgroundRefresh(({required inFront, required reason}) {
+        log.add(
+          'widgets',
+          'wake ($reason) with the app ${inFront ? 'open' : 'in the background'}',
+        );
+        return refreshWidgets(inFront: inFront);
+      });
     }
     _exportChanges ??= readings.changes.listen(
       (_) => unawaited(exportGlucose()),
@@ -779,9 +797,9 @@ GlancePublisher _gatedGlance(
         : FileKeyValueStore(File('${support.path}/widget_redraws.json')),
     clock: clock,
   ),
-  // A background wake-up's own short-lived engine has no lifecycle state.
-  inFront: () =>
-      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+  // From the system: Flutter's lifecycle state can say "resumed" while
+  // the app is in the background (see [appInFront]).
+  inFront: appInFront,
   log: log,
 );
 
