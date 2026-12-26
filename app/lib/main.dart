@@ -1,12 +1,20 @@
 import 'package:flutter/widgets.dart';
+import 'package:steady_core/steady_core.dart';
+import 'package:steady_features/steady_features.dart';
 
 import 'app/app.dart';
 import 'app/background_channel.dart';
 import 'app/dependencies.dart';
+import 'app/startup.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(SteadyApp(dependencies: await AppDependencies.fromEnvironment()));
+  final log = DiagnosticsLog(clock: systemClock);
+  final dependencies = await openWhenReadable(
+    () => AppDependencies.fromEnvironment(log: log),
+    onWaiting: () => runApp(const WaitingForDataApp()),
+  );
+  runApp(SteadyApp(dependencies: dependencies));
 }
 
 /// Run by a short-lived engine with no screen when the phone wakes Steady

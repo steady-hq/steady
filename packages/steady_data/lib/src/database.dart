@@ -30,7 +30,13 @@ final class SteadyDatabase extends GeneratedDatabase {
   /// A fresh, empty database that lives only in memory. For tests.
   factory SteadyDatabase.memory() => SteadyDatabase(NativeDatabase.memory());
 
+  /// How long a statement waits for another copy of the app (the
+  /// short-lived background one) to let go of the file. Without it SQLite
+  /// answers "database is locked" at once, also while opening.
+  static const busyTimeout = Duration(seconds: 5);
+
   static void _setupFile(Database db) {
+    db.execute('PRAGMA busy_timeout = ${busyTimeout.inMilliseconds}');
     db.execute('PRAGMA journal_mode = WAL');
     db.execute('PRAGMA synchronous = NORMAL');
   }

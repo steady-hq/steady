@@ -7,6 +7,10 @@ import 'package:steady_core/steady_core.dart';
 /// restart but are not secret, such as "Apple Health setup finished".
 /// Real secrets (LibreLinkUp token, Bluetooth keys) need a Keychain or
 /// Keystore implementation of [SecretStore] instead.
+///
+/// A file that exists but cannot be read (before the phone's first unlock)
+/// throws, so a later write never replaces it with an empty one. Only a
+/// missing or damaged file counts as empty.
 final class FileKeyValueStore implements SecretStore {
   FileKeyValueStore(this.file);
 
@@ -15,13 +19,24 @@ final class FileKeyValueStore implements SecretStore {
 
   Future<Map<String, String>> _values() async {
     if (_cache != null) return _cache!;
+    final String text;
     try {
-      final decoded = jsonDecode(await file.readAsString()) as Map;
-      _cache = {for (final e in decoded.entries) '${e.key}': '${e.value}'};
-    } on Object {
-      _cache = {};
+      text = await file.readAsString();
+    } on PathNotFoundException {
+      return _cache = {};
+    } on FileSystemException catch (e) {
+      // Bytes that are not text: damaged, not unreadable.
+      if (e.osError == null) return _cache = {};
+      rethrow;
     }
-    return _cache!;
+    try {
+      final decoded = jsonDecode(text) as Map;
+      return _cache = {
+        for (final e in decoded.entries) '${e.key}': '${e.value}',
+      };
+    } on Object {
+      return _cache = {};
+    }
   }
 
   Future<void> _save(Map<String, String> values) async {

@@ -28,6 +28,7 @@ import 'health_channel.dart';
 import 'live_activity_channel.dart';
 import 'licenses.dart';
 import 'secure_secret_store.dart';
+import 'startup.dart';
 
 /// Composition root. Everything the UI needs from the outside world is
 /// created here, so tests can build the same app with fakes instead.
@@ -104,7 +105,7 @@ class AppDependencies {
        openPage = openPage ?? sitePageOpener(openUrl ?? openInBrowser),
        log = log ?? DiagnosticsLog(clock: clock);
 
-  static Future<AppDependencies> fromEnvironment() async =>
+  static Future<AppDependencies> fromEnvironment({DiagnosticsLog? log}) async =>
       const String.fromEnvironment('STEADY_MODE') == 'demo'
       ? AppDependencies.demo(
           clock: demoClock(_launchEnv('STEADY_NOW') ?? _nonEmpty(_definedNow)),
@@ -114,7 +115,7 @@ class AppDependencies {
               ) ??
               const [],
         )
-      : AppDependencies.production();
+      : AppDependencies.production(log: log);
 
   /// The same values given at build time with `--dart-define`, for
   /// simulators where the launch environment does not reach the app.
@@ -133,8 +134,11 @@ class AppDependencies {
   }
 
   /// The real app: SQLite storage in the app support directory, excluded
-  /// from backups. If the database cannot be opened the app still starts,
-  /// on in-memory storage, and says so in the diagnostics log.
+  /// from backups. If the database cannot be opened this throws
+  /// [StorageUnavailable] and nothing is written: an empty stand-in would
+  /// look like a new install (onboarding, no history) while the person's
+  /// data is still on the phone. `main` waits and tries again
+  /// ([openWhenReadable]).
   ///
   /// The `widgets` lines of the log are also kept in a file
   /// ([BackgroundLogFile]); with [restoreBackgroundLog] (the app, not a
@@ -143,19 +147,22 @@ class AppDependencies {
   static Future<AppDependencies> production({
     Clock clock = systemClock,
     bool restoreBackgroundLog = true,
+    DiagnosticsLog? log,
   }) async {
-    final log = DiagnosticsLog(clock: clock);
+    log ??= DiagnosticsLog(clock: clock);
     SteadyStorage storage;
     Directory? support;
     try {
       support = await getApplicationSupportDirectory();
       storage = await SteadyStorage.open(
         Directory('${support.path}/db'),
-        excludeFromBackup: (dir) => _excludeFromBackup(dir, log),
+        excludeFromBackup: (dir) => _excludeFromBackup(dir, log!),
       );
       log.add('storage', 'opened ${support.path}/db');
     } on Object catch (e) {
-      log.add('storage', 'could not open the database, using memory: $e');
+      log.add('storage', 'could not open the database: $e');
+      // The web has no app directory and no saved data to protect.
+      if (!kIsWeb) throw StorageUnavailable(e);
       storage = await SteadyStorage.inMemory();
     }
     if (support != null) {
@@ -169,7 +176,7 @@ class AppDependencies {
         ? null
         : updatableContent(
             File('${support.path}/content_cache.json'),
-            log: (m) => log.add('reads', m),
+            log: (m) => log!.add('reads', m),
           );
     final health = await _healthSource(clock, support, log);
     final workouts = health == null

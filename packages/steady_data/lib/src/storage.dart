@@ -39,6 +39,10 @@ final class SteadyStorage {
   /// Give the database a directory of its own: the database, its WAL and
   /// its shared-memory file all live there, and [excludeFromBackup] is
   /// applied to the whole directory before the database opens.
+  ///
+  /// Throws when the database cannot be read (before the phone's first
+  /// unlock after a restart, for example). Never carry on with an empty
+  /// store then: the person's data is still in the file.
   static Future<SteadyStorage> open(
     Directory directory, {
     ExcludeFromBackup? excludeFromBackup,
@@ -51,7 +55,16 @@ final class SteadyStorage {
     final db = background
         ? SteadyDatabase.file(file)
         : SteadyDatabase.fileOnThisIsolate(file);
-    return _withDatabase(db, priority);
+    try {
+      return await _withDatabase(db, priority);
+    } on Object {
+      try {
+        await db.close();
+      } on Object {
+        // It never opened; the first error is the one to report.
+      }
+      rethrow;
+    }
   }
 
   /// A fresh database in memory, for tests and the demo build.

@@ -36,6 +36,26 @@ List<GlucoseReading> _mixed(int seed) {
 }
 
 void main() {
+  test('waits for another copy of the app that holds the file', () async {
+    final dir = Directory.systemTemp.createTempSync('busy');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final first = await SteadyStorage.open(dir);
+    await first.settings.write(const AppSettings(onboardingComplete: true));
+    await first.close();
+    // An exclusive lock, as while the log is replayed after a restart.
+    final other = sqlite3.open('${dir.path}/${SteadyStorage.fileName}')
+      ..execute('PRAGMA locking_mode = EXCLUSIVE')
+      ..execute('BEGIN EXCLUSIVE');
+    final opening = SteadyStorage.open(dir);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    other
+      ..execute('ROLLBACK')
+      ..close();
+    final storage = await opening;
+    addTearDown(storage.close);
+    expect((await storage.settings.read()).onboardingComplete, isTrue);
+  });
+
   group('resolution pyramid', () {
     late SteadyStorage storage;
     late InMemoryGlucoseRepository reference;

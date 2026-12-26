@@ -28,4 +28,20 @@ void main() {
     await store.write('x', 'v');
     expect(await FileKeyValueStore(file).read('x'), 'v');
   });
+
+  test('a file that cannot be read throws and is not replaced', () async {
+    // A directory in its place: unreadable for any user.
+    final file = File('${dir.path}/flags.json');
+    Directory(file.path).createSync();
+    final store = FileKeyValueStore(file);
+    await expectLater(store.read('x'), throwsA(isA<FileSystemException>()));
+    await expectLater(
+      store.write('x', 'v'),
+      throwsA(isA<FileSystemException>()),
+    );
+    Directory(file.path).deleteSync();
+    file.writeAsStringSync('{"kept":"yes"}');
+    await store.write('x', 'v');
+    expect(await FileKeyValueStore(file).read('kept'), 'yes');
+  });
 }
