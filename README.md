@@ -24,6 +24,15 @@ educational reads. iOS and Android, built with Flutter.
 > food advice. Talk with your care team about decisions.
 > Not affiliated with Abbott, Apple or Google.
 
+## Libre readings in Apple Health
+
+The FreeStyle Libre app on iPhone does not save glucose to Apple Health in
+every country. Steady can: share your readings from the Libre app with a
+LibreLinkUp account, sign in to that account in Steady, then turn on
+Settings > Data sources > Save to Apple Health. Steady saves one reading
+every five minutes, each once, and nothing else. Step-by-step guide:
+[Get your Libre readings into Apple Health](https://steady-hq.github.io/steady/libre-apple-health/).
+
 Glucose sources: Apple Health / Health Connect, and LibreLinkUp. A direct
 Libre 3 Bluetooth source is an unfinished prototype and is not in the app.
 
