@@ -102,6 +102,10 @@ Free GitHub Actions, and no signing keys or store credentials in this repo:
   simulator build.
 - `ios-build.yml`, every push to `main`: an unsigned iOS build published as
   the pre-release `ios-build-<build number>`. Nothing is signed or uploaded to a store from here.
+- `android-build.yml`, on `android-<version>-<version code>` tags: an
+  unsigned Android app bundle published as the pre-release
+  `android-build-<version code>`. Pull requests that touch the Android
+  setup build it too, as a check.
 - `release.yml`, on `v*` tags: unsigned Android and iOS artifacts.
 
 Version is CalVer `YY.M.N`, without leading zeros (`26.1.1`, not
