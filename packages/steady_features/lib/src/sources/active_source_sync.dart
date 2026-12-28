@@ -15,6 +15,9 @@ import 'sources_cubit.dart';
 /// its own sync cursor, and their readings meet in the repository, where
 /// [GlucoseSeries.resolve] keeps the primary wherever both have one.
 ///
+/// After each good sync of the secondary, a [HistoryFill] brings in the
+/// rest of its history in the background, all the way back.
+///
 /// A source that becomes connected (after setup or a permission grant)
 /// syncs at once.
 final class ActiveSourceSync {
@@ -47,6 +50,8 @@ final class ActiveSourceSync {
   StreamSubscription<AppSettings>? _settingsSub;
   _Follower? _primary;
   _Follower? _secondary;
+  HistoryFill? _history;
+  var _filling = false;
   SourceId? _current;
   Future<void> _stopping = Future.value();
 
@@ -55,10 +60,19 @@ final class ActiveSourceSync {
     await _stopping;
     await _primary?.idle;
     await _secondary?.idle;
+    await _history?.idle;
   }
 
   void start() {
     final health = secondary;
+    if (health is GlucoseHistorySource) {
+      _history ??= HistoryFill(
+        source: health,
+        repository: readings,
+        state: syncState,
+        clock: clock,
+      );
+    }
     if (health != null) _secondary ??= _follow(health);
     _settingsSub ??= settings.watch().listen((s) => _choose(primaryOf(s)));
   }
@@ -105,6 +119,29 @@ final class ActiveSourceSync {
           ? '$id: fetched ${r.fetched} readings'
           : '$id: fetched ${r.fetched}, ${r.error}',
     );
+    if (r.ok && id == secondary?.id) unawaited(_fillHistory());
+  }
+
+  Future<void> _fillHistory() async {
+    final fill = _history;
+    // One run logs once, however many syncs finish while it goes on.
+    if (fill == null || _filling) return;
+    _filling = true;
+    try {
+      final r = await fill.run();
+      if (r == null) return;
+      final back = r.reachedBack?.toIso8601String().substring(0, 10);
+      log?.add(
+        'sync',
+        '${secondary!.id}: history back to $back, ${r.fetched} readings'
+            '${r.finished ? '' : ', to be continued'}'
+            '${r.ok ? '' : ', ${r.error}'}',
+      );
+    } on Object catch (e) {
+      log?.add('sync', '${secondary!.id}: history failed: $e');
+    } finally {
+      _filling = false;
+    }
   }
 
   /// Syncs the primary and the secondary now, e.g. on app resume.
@@ -128,9 +165,10 @@ final class ActiveSourceSync {
     final sub = _settingsSub;
     _settingsSub = null;
     // Timers and live subscriptions end at once; awaits come after.
-    final stopped = [?_primary?.stop(), ?_secondary?.stop()];
+    final stopped = [?_primary?.stop(), ?_secondary?.stop(), ?_history?.stop()];
     _primary = null;
     _secondary = null;
+    _history = null;
     _current = null;
     await sub?.cancel();
     await _stopping;

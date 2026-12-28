@@ -142,6 +142,17 @@ final class FakeHealthGateway implements HealthGateway {
   }
 
   @override
+  Future<DateTime?> oldestGlucoseTime() async {
+    if (failure != null) throw failure!;
+    if (readDenied) return null;
+    DateTime? oldest;
+    for (final s in glucose) {
+      if (oldest == null || s.time.isBefore(oldest)) oldest = s.time;
+    }
+    return oldest;
+  }
+
+  @override
   Future<List<HealthActivityRecord>> readActivity(
     ActivitySampleKind kind,
     DateTime from,

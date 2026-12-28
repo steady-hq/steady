@@ -150,6 +150,14 @@ abstract interface class GlucoseSource {
   Future<void> disconnect();
 }
 
+/// A source that keeps a long history of its own, such as a health store,
+/// and can say where it begins. `HistoryFill` reads all of it.
+abstract interface class GlucoseHistorySource implements GlucoseSource {
+  /// The time of the oldest reading [fetch] could return, or a little
+  /// before it; null when there is none or reading is not allowed.
+  Future<DateTime?> oldestTime();
+}
+
 /// A person whose glucose an account follows (LibreLinkUp can follow
 /// several). [id] is the service's own id for them; [name] is what the
 /// service calls them, empty when it gave none.

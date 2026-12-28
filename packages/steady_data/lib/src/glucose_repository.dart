@@ -253,18 +253,28 @@ final class SqlGlucoseRepository implements GlucoseRepository {
   }
 
   @override
-  Future<int> deleteBefore(DateTime cutoff) async {
+  Future<int> deleteBefore(
+    DateTime cutoff, {
+    Set<SourceId> except = const {},
+  }) async {
     final cut = encodeTime(cutoff.toUtc());
+    final kept = [for (final s in except) s.value];
+    final where = kept.isEmpty
+        ? 'time < ?'
+        : 'time < ? AND source NOT IN (${List.filled(kept.length, '?').join(', ')})';
     final gone = await _db.transaction(() async {
       final row = await _db
           .customSelect(
-            'SELECT count(*) AS n, min(time) AS t FROM readings WHERE time < ?',
-            variables: [Variable(cut)],
+            'SELECT count(*) AS n, min(time) AS t FROM readings WHERE $where',
+            variables: [Variable(cut), for (final s in kept) Variable(s)],
           )
           .getSingle();
       final n = row.read<int>('n');
       if (n == 0) return null;
-      await _db.customStatement('DELETE FROM readings WHERE time < ?', [cut]);
+      await _db.customStatement('DELETE FROM readings WHERE $where', [
+        cut,
+        ...kept,
+      ]);
       // Every cached day before the cut, and the day the cut falls in
       // (and its neighbour within the margin), no longer matches.
       await _db.customStatement('DELETE FROM reading_levels WHERE day <= ?', [

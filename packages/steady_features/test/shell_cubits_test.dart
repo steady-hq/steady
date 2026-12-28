@@ -5,11 +5,10 @@ import 'package:test/test.dart';
 
 final _t0 = DateTime.utc(2026, 11, 30, 12);
 
-SourceCatalog _catalog(FakeGlucoseSource a, [FakeGlucoseSource? b]) =>
-    SourceCatalog([
-      SourceOption(source: a, name: 'Fake A', description: 'First'),
-      if (b != null) SourceOption(source: b, name: 'Fake B', description: 'B'),
-    ]);
+SourceCatalog _catalog(GlucoseSource a, [GlucoseSource? b]) => SourceCatalog([
+  SourceOption(source: a, name: 'Fake A', description: 'First'),
+  if (b != null) SourceOption(source: b, name: 'Fake B', description: 'B'),
+]);
 
 Future<void> _flush() => Future<void>.delayed(Duration.zero);
 
@@ -524,6 +523,40 @@ void main() {
       final before = health.fetchCalls.length;
       await sync.refresh();
       expect(health.fetchCalls.length, greaterThan(before));
+      await sync.stop();
+    });
+
+    test('brings in the health store\'s whole history next to a primary, '
+        'without holding up a refresh', () async {
+      final clock = FakeClock(_t0);
+      final health = FakeHistorySource([
+        for (var h = 90 * 24; h > 0; h--)
+          GlucoseReading(
+            time: _t0.subtract(Duration(hours: h)),
+            mgdl: 100,
+            source: SourceId.health,
+          ),
+      ]);
+      final repo = InMemoryGlucoseRepository();
+      final log = DiagnosticsLog(clock: clock.call);
+      final sync = ActiveSourceSync(
+        catalog: _catalog(health),
+        settings: InMemorySettingsStore(),
+        readings: repo,
+        syncState: InMemorySyncStateStore(),
+        clock: clock.call,
+        secondary: health,
+        log: log,
+        every: null,
+      )..start();
+      await _flush();
+      await sync.refresh();
+      final early = (await repo.earliestTime())!;
+      expect(_t0.difference(early).inDays, lessThan(90), reason: 'not yet');
+
+      await sync.idle;
+      expect(await repo.earliestTime(), _t0.subtract(const Duration(days: 90)));
+      expect(log.asText(), contains('history back to'));
       await sync.stop();
     });
 

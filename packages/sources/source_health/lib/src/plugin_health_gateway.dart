@@ -250,6 +250,24 @@ final class PluginHealthGateway implements HealthGateway {
   }
 
   @override
+  Future<DateTime?> oldestGlucoseTime() async {
+    await _configure();
+    return _guard(() async {
+      // Pages come oldest first, so one sample of the first is enough.
+      await for (final page in _health.getHealthDataPages(
+        types: const [_glucose],
+        startTime: DateTime.utc(2000),
+        endTime: clock(),
+        pageSize: 1,
+      )) {
+        if (page.readPermissionDenied) return null;
+        if (page.points.isNotEmpty) return page.points.first.dateFrom.toUtc();
+      }
+      return null;
+    });
+  }
+
+  @override
   Future<List<HealthActivityRecord>> readActivity(
     ActivitySampleKind kind,
     DateTime from,

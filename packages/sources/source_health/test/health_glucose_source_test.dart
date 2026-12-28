@@ -37,6 +37,20 @@ void main() {
     );
   }
 
+  test('oldestTime is the oldest sample, or null when there is none or '
+      'access is off', () async {
+    final gateway = FakeHealthGateway(platform: HealthPlatform.healthConnect);
+    final source = await connected(gateway);
+    expect(await source.oldestTime(), isNull);
+    final old = now.subtract(const Duration(days: 700));
+    gateway
+      ..addSeries(start: dayAgo, count: 12)
+      ..addSeries(start: old, count: 12);
+    expect(await source.oldestTime(), old);
+    gateway.readDenied = true;
+    expect(await source.oldestTime(), isNull);
+  });
+
   group('restore', () {
     test('needs setup when setup never finished', () async {
       final source = HealthGlucoseSource(

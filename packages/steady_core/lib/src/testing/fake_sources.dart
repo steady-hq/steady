@@ -398,3 +398,56 @@ final class FakeGlucoseExportTarget implements GlucoseExportTarget {
     saved.addAll(readings);
   }
 }
+
+/// A [FakeGlucoseSource] that can say where its history begins.
+final class FakeHistorySource implements GlucoseHistorySource {
+  FakeHistorySource(Iterable<GlucoseReading> readings)
+    : inner = FakeGlucoseSource(id: SourceId.health, readings: readings) {
+    all.addAll(readings);
+  }
+
+  final FakeGlucoseSource inner;
+
+  /// Every reading it holds.
+  final all = <GlucoseReading>[];
+
+  /// How often [oldestTime] was asked.
+  var oldestAsked = 0;
+
+  /// Called at the start of each fetch, with how many came before.
+  void Function(int n)? onFetch;
+
+  void add(Iterable<GlucoseReading> readings) {
+    all.addAll(readings);
+    inner.add(readings);
+  }
+
+  @override
+  Future<DateTime?> oldestTime() async {
+    oldestAsked++;
+    DateTime? t;
+    for (final r in all) {
+      if (t == null || r.time.isBefore(t)) t = r.time;
+    }
+    return t;
+  }
+
+  @override
+  Future<List<GlucoseReading>> fetch(DateTime from, DateTime to) {
+    onFetch?.call(inner.fetchCalls.length);
+    return inner.fetch(from, to);
+  }
+
+  @override
+  SourceId get id => inner.id;
+  @override
+  SourceCapabilities get capabilities => inner.capabilities;
+  @override
+  Stream<SourceStatus> get status => inner.status;
+  @override
+  SourceSetupFlow createSetupFlow() => inner.createSetupFlow();
+  @override
+  Stream<List<GlucoseReading>> watch() => inner.watch();
+  @override
+  Future<void> disconnect() => inner.disconnect();
+}

@@ -16,7 +16,7 @@ import 'setup_texts.dart';
 ///
 /// Call [restore] once after creating it; it brings back an earlier
 /// connection without showing any permission sheet.
-final class HealthGlucoseSource implements GlucoseSource {
+final class HealthGlucoseSource implements GlucoseHistorySource {
   HealthGlucoseSource({
     required this.gateway,
     required this.clock,
@@ -221,6 +221,9 @@ final class HealthGlucoseSource implements GlucoseSource {
     _setStatus(_freshness(to, now));
     return readings;
   }
+
+  @override
+  Future<DateTime?> oldestTime() => gateway.oldestGlucoseTime();
 
   /// Connected, or stale when a window that reaches "now" shows nothing
   /// recent. A window wholly in the past says nothing about freshness, so

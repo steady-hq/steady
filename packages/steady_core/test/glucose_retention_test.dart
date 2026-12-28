@@ -12,30 +12,35 @@ void main() {
     expect(glucoseRetention, const Duration(days: 365));
   });
 
-  test('prunes every source older than a year, then once a day', () async {
+  test('prunes the glucose source older than a year, then once a day, and '
+      'keeps all the health store has', () async {
     final clock = FakeClock(start);
     final yearAgo = start.subtract(glucoseRetention);
     final repo = InMemoryGlucoseRepository(
       readings: [
-        at(yearAgo.subtract(const Duration(days: 3)), SourceId.health),
+        at(yearAgo.subtract(const Duration(days: 300)), SourceId.health),
+        at(yearAgo.subtract(const Duration(days: 3)), SourceId.libreLinkUp),
         at(yearAgo.subtract(const Duration(minutes: 5)), SourceId.libreLinkUp),
-        at(yearAgo, SourceId.health),
+        at(yearAgo, SourceId.libreLinkUp),
         at(start.subtract(const Duration(hours: 1)), SourceId.libreLinkUp),
       ],
     );
     final retention = GlucoseRetention(readings: repo, clock: clock.call);
 
+    Future<int> old() async =>
+        (await repo.raw(DateTime.utc(2000), start)).length;
     expect(await retention.run(), 2);
-    expect(await repo.earliestTime(), yearAgo);
+    expect(await old(), 3);
 
     // Not again within the day, even though one more reading aged out.
     clock.advance(const Duration(hours: 23));
     expect(await retention.run(), isNull);
-    expect(await repo.earliestTime(), yearAgo);
+    expect(await old(), 3);
 
     clock.advance(const Duration(hours: 1));
     expect(await retention.run(), 1);
-    expect((await repo.raw(yearAgo, start)).map((r) => r.source), [
+    expect((await repo.raw(DateTime.utc(2000), start)).map((r) => r.source), [
+      SourceId.health,
       SourceId.libreLinkUp,
     ]);
   });

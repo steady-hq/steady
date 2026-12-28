@@ -44,10 +44,11 @@ abstract interface class GlucoseRepository {
   /// How far back a chart can scroll.
   Future<DateTime?> earliestTime();
 
-  /// Deletes every reading, of any source, with `time < cutoff`, and
-  /// anything cached from them. Returns how many readings were deleted.
-  /// Emits on [changes] when it deleted any. See `GlucoseRetention`.
-  Future<int> deleteBefore(DateTime cutoff);
+  /// Deletes every reading with `time < cutoff`, of any source not in
+  /// [except], and anything cached from them. Returns how many readings
+  /// were deleted. Emits on [changes] when it deleted any. See
+  /// `GlucoseRetention`.
+  Future<int> deleteBefore(DateTime cutoff, {Set<SourceId> except = const {}});
 
   /// Deletes every reading from [source], and anything cached from them.
   /// Returns how many readings were deleted. Emits on [changes] when it

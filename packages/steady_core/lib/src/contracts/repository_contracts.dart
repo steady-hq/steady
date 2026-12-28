@@ -166,6 +166,31 @@ void glucoseRepositoryContract({
       await sub.cancel();
     });
 
+    test('deleteBefore keeps the sources it is told to', () async {
+      await repo.upsert([
+        for (var h = 0; h < 48; h++)
+          GlucoseReading(
+            time: _t0.add(Duration(hours: h)),
+            mgdl: 100 + h.toDouble(),
+            source: h.isEven ? SourceId.health : SourceId.libreLinkUp,
+          ),
+      ]);
+      final cutoff = _t0.add(const Duration(hours: 30));
+      final end = _t0.add(const Duration(hours: 48));
+      await repo.range(_t0, end, resolution: Resolution.oneHour);
+
+      expect(await repo.deleteBefore(cutoff, except: {SourceId.health}), 15);
+      final old = await repo.raw(_t0, cutoff);
+      expect(old, hasLength(15));
+      expect(old.every((r) => r.source == SourceId.health), isTrue);
+      expect(await repo.raw(cutoff, end), hasLength(18));
+      expect(
+        (await repo.range(_t0, end, resolution: Resolution.oneHour)).length,
+        33,
+      );
+      expect(await repo.deleteBefore(cutoff, except: {SourceId.health}), 0);
+    });
+
     test('deleteSource drops one source and keeps the others', () async {
       await repo.upsert([
         for (var h = 0; h < 48; h++)

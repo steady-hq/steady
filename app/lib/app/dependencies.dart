@@ -571,7 +571,8 @@ class AppDependencies {
     every: syncEvery,
   );
 
-  /// Keeps a year of readings on the phone: prunes at start and at most
+  /// Keeps a year of the glucose source's readings on the phone, and all
+  /// that the health store has: prunes at start and at most
   /// once a day after.
   late final GlucoseRetention retention = GlucoseRetention(
     readings: readings,

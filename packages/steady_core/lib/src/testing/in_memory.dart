@@ -95,10 +95,13 @@ final class InMemoryGlucoseRepository implements GlucoseRepository {
   Future<DateTime?> earliestTime() async => _series.first?.time;
 
   @override
-  Future<int> deleteBefore(DateTime cutoff) async {
+  Future<int> deleteBefore(
+    DateTime cutoff, {
+    Set<SourceId> except = const {},
+  }) async {
     final gone = [
       for (final r in _store.values)
-        if (r.time.isBefore(cutoff)) r,
+        if (r.time.isBefore(cutoff) && !except.contains(r.source)) r,
     ];
     if (gone.isEmpty) return 0;
     for (final r in gone) {

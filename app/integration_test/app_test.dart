@@ -13,6 +13,7 @@ import 'flows/learn_flows.dart';
 import 'flows/data_sources_flow.dart';
 import 'flows/feature_flags_flow.dart';
 import 'flows/glucose_export_flow.dart';
+import 'flows/health_history_flow.dart';
 import 'flows/health_source_flow.dart';
 import 'flows/librelinkup_flow.dart';
 import 'flows/log_flows.dart';
@@ -92,6 +93,7 @@ void main() {
     chooseLibreLinkUpPersonWhileSaving,
   );
   testWidgets('glucose source and Apple Health', glucoseSourceAndAppleHealth);
+  testWidgets('all of the Apple Health history', wholeHealthHistory);
 
   // Device only: the real plugin answers on this phone or emulator. No
   // permission sheet is shown, so it runs unattended.

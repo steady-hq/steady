@@ -196,6 +196,10 @@ abstract interface class HealthGateway {
   /// Glucose samples with `from <= time <= to`, in any order.
   Future<HealthGlucoseRead> readGlucose(DateTime from, DateTime to);
 
+  /// The time of the oldest glucose sample, or null when there is none the
+  /// app may read.
+  Future<DateTime?> oldestGlucoseTime();
+
   /// Activity records of [kind] that start in `from <= start <= to`, in
   /// any order. For steps the store may return one record per interval it
   /// totalled, so overlapping writers are already merged.
