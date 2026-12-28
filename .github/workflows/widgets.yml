@@ -1,7 +1,8 @@
 name: Widgets
 
 # Checks the native widget code before it reaches main: renders every iOS
-# widget size from the sample snapshots (artifact "widget-previews"),
+# widget size and the watch app's pages and complications from the sample
+# snapshots (artifact "widget-previews"),
 # builds the whole iOS app without signing, and builds the Android app, so
 # a broken Xcode project, Swift or Kotlin error shows up on the PR instead
 # of in the main-branch builds.
@@ -41,6 +42,14 @@ jobs:
           swiftc -parse-as-library -O -o "$RUNNER_TEMP/render" \
             $sources app/ios/SteadyWidgets/Preview/render.swift
           "$RUNNER_TEMP/render" packages/steady_features/test/glance/fixtures widget-previews
+      - name: Render the watch app
+        run: |
+          swiftc -parse-as-library -O -o "$RUNNER_TEMP/render-watch" \
+            app/ios/SteadyWidgets/GlanceModel.swift app/ios/SteadyWidgets/GlanceViews.swift \
+            app/ios/SteadyWidgets/SharedGlanceStore.swift app/ios/SteadyWatch/WatchPages.swift \
+            app/ios/SteadyWatchWidgets/WatchComplicationViews.swift \
+            app/ios/SteadyWatch/Preview/render_watch.swift
+          TZ=UTC "$RUNNER_TEMP/render-watch" packages/steady_features/test/glance/fixtures widget-previews
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: widget-previews
@@ -74,6 +83,19 @@ jobs:
           done
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$appex/Info.plist"
           ls -la "$appex"
+          # The watch app rides in the app, its complications in the watch
+          # app, all with the app's version.
+          watch="$app/Watch/SteadyWatch.app"
+          complications="$watch/PlugIns/SteadyWatchWidgets.appex"
+          for bundle in "$watch" "$complications"; do
+            [ -d "$bundle" ] || { echo "::error::$(basename "$bundle") is missing from Runner.app"; exit 1; }
+            for key in CFBundleVersion CFBundleShortVersionString; do
+              a=$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist")
+              b=$(/usr/libexec/PlistBuddy -c "Print :$key" "$bundle/Info.plist")
+              [ "$a" = "$b" ] || { echo "::error::$key: app $a, $(basename "$bundle") $b"; exit 1; }
+            done
+          done
+          /usr/libexec/PlistBuddy -c 'Print :WKCompanionAppBundleIdentifier' "$watch/Info.plist"
 
   android:
     name: Build the Android app with its widget
