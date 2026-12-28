@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:steady/app/routes.dart';
@@ -57,6 +58,39 @@ void main() {
           )
           .onPressed !=
       null;
+
+  for (final (brightness, icons) in [
+    (Brightness.light, Brightness.dark),
+    (Brightness.dark, Brightness.light),
+  ]) {
+    testWidgets(
+      'closing the log sheet gives the status bar its '
+      '${icons.name} icons back',
+      (tester) async {
+        await usePhoneSurface(tester);
+        await tester.pumpSteadyApp(
+          dependencies: fakeDependencies(settings: onboarded),
+          brightness: brightness,
+        );
+        unawaited(router(tester).push(Routes.logNew));
+        await tester.pumpAndSettle();
+        // White on the black behind the sheet.
+        expect(
+          SystemChrome.latestStyle?.statusBarIconBrightness,
+          Brightness.light,
+        );
+        await tester.tapText('Cancel');
+        final style = SystemChrome.latestStyle!;
+        expect(style.statusBarIconBrightness, icons);
+        expect(style.statusBarBrightness, brightness);
+        await tester.unmountApp();
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+  }
 
   testWidgets('Home lists what was logged today, newest first', (tester) async {
     await openHome(tester, logs: sample());

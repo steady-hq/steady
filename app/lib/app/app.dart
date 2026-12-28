@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     hide GlobalCupertinoLocalizations;
@@ -154,10 +155,21 @@ class _SteadyAppState extends State<SteadyApp> with WidgetsBindingObserver {
               supportedLocales: AppLocalizations.supportedLocales,
               // Black behind every page, as on iOS: it shows around a page
               // that a sheet (the log sheet) pushes back.
-              builder: (context, child) => ColoredBox(
-                color: const Color(0xFF000000),
-                child: SteadyTheme(data: theme, child: child!),
-              ),
+              // The status bar style is set for every frame, because a sheet
+              // turns the bar's icons white and nothing else turns them back.
+              builder: (context, child) =>
+                  AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: SystemUiOverlayStyle(
+                      statusBarBrightness: brightness,
+                      statusBarIconBrightness: brightness == Brightness.light
+                          ? Brightness.dark
+                          : Brightness.light,
+                    ),
+                    child: ColoredBox(
+                      color: const Color(0xFF000000),
+                      child: SteadyTheme(data: theme, child: child!),
+                    ),
+                  ),
             );
           },
         ),
