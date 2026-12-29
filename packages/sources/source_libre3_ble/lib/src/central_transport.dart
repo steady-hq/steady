@@ -1,58 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:meta/meta.dart';
 import 'package:steady_core/steady_core.dart';
 
 import 'ports.dart';
 
-/// A device seen while scanning.
-@immutable
-final class Libre3ScanResult {
-  const Libre3ScanResult({required this.deviceId, this.name});
-
-  /// What the platform calls the device: its address on Android, an opaque
-  /// identifier on iOS.
-  final String deviceId;
-
-  /// The advertised local name, when there is one.
-  final String? name;
-}
-
-/// The phone's Bluetooth, as plainly as a plugin offers it. A thin adapter
-/// over a Flutter BLE plugin implements it; [CentralLibre3Transport] adds
-/// what is specific to the sensor. Failures are thrown as
-/// `SourceException` (`bluetoothOff`, `permissionDenied`, ...).
-abstract interface class Libre3BleCentral {
-  /// Devices advertising [serviceUuid]. Scanning lasts while the stream is
-  /// listened to.
-  Stream<Libre3ScanResult> scan(String serviceUuid);
-
-  /// Connects and discovers services.
-  Future<void> connect(String deviceId);
-
-  /// Turns on notifications for one characteristic.
-  Future<void> subscribe(
-    String deviceId,
-    String serviceUuid,
-    String characteristicUuid,
-  );
-
-  /// Every notification from [characteristicUuid] of [deviceId].
-  Stream<Uint8List> values(String deviceId, String characteristicUuid);
-
-  /// Writes with response.
-  Future<void> write(
-    String deviceId,
-    String serviceUuid,
-    String characteristicUuid,
-    Uint8List value,
-  );
-
-  Future<void> disconnect(String deviceId);
-}
-
-/// [Libre3BleTransport] over a [Libre3BleCentral].
+/// [Libre3BleTransport] over a [BleCentral].
 ///
 /// A sensor is found by the local name it advertises (its address without
 /// colons), because iOS does not expose addresses and other sensors nearby
@@ -65,7 +18,7 @@ final class CentralLibre3Transport implements Libre3BleTransport {
     this.stepTimeout = const Duration(seconds: 30),
   });
 
-  final Libre3BleCentral _central;
+  final BleCentral _central;
 
   /// How long to look for the sensor before giving up.
   final Duration scanTimeout;

@@ -7,7 +7,7 @@ import 'package:steady_core/steady_core.dart';
 /// A phone's Bluetooth with one sensor in range, behaving like a real
 /// stack: a notification only arrives once its subscription was
 /// acknowledged, and every call takes a moment.
-final class FakeCentral implements Libre3BleCentral {
+final class FakeCentral implements BleCentral {
   FakeCentral(this.sensor, {required this.deviceId, required this.name});
 
   /// The peripheral: any fake sensor.
@@ -16,7 +16,7 @@ final class FakeCentral implements Libre3BleCentral {
   String? name;
 
   /// Other devices advertising the same service, seen first.
-  final others = <Libre3ScanResult>[];
+  final others = <BleScanResult>[];
   bool inRange = true;
   bool bluetoothOff = false;
   bool forgetDevice = false;
@@ -35,18 +35,25 @@ final class FakeCentral implements Libre3BleCentral {
       Libre3Characteristic.values.firstWhere((c) => c.uuid == uuid);
 
   @override
-  Stream<Libre3ScanResult> scan(String serviceUuid) async* {
+  Stream<BleScanResult> scan(String serviceUuid) async* {
     if (bluetoothOff) {
       throw const SourceException(SourceErrorKind.bluetoothOff);
     }
     scans++;
     yield* Stream.fromIterable(others);
-    if (inRange) yield Libre3ScanResult(deviceId: deviceId, name: name);
+    if (inRange) yield BleScanResult(deviceId: deviceId, name: name);
     await Completer<void>().future; // scanning goes on until cancelled
   }
 
   @override
-  Future<void> connect(String id) async {
+  Stream<BleConnectionEvent> get connectionEvents => const Stream.empty();
+
+  @override
+  Future<List<BleScanResult>> systemDevices(String serviceUuid) async =>
+      const [];
+
+  @override
+  Future<void> connect(String id, {bool autoConnect = false}) async {
     await _moment();
     if (id != deviceId || !inRange || forgetDevice) {
       forgetDevice = false;

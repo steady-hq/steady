@@ -42,6 +42,7 @@ export 'src/model/time_range.dart';
 export 'src/model/trend.dart';
 export 'src/model/workout.dart';
 export 'src/ports/activity_source.dart';
+export 'src/ports/ble_central.dart';
 export 'src/ports/glance_publisher.dart';
 export 'src/ports/glucose_export_target.dart';
 export 'src/ports/glucose_source.dart';

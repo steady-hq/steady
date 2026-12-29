@@ -37,8 +37,8 @@ void main() {
   test('finds the sensor by its advertised name among others', () async {
     final transport = build();
     central.others.addAll(const [
-      Libre3ScanResult(deviceId: 'other-1', name: 'E42A99999999'),
-      Libre3ScanResult(deviceId: 'other-2'),
+      BleScanResult(deviceId: 'other-1', name: 'E42A99999999'),
+      BleScanResult(deviceId: 'other-2'),
     ]);
     await transport.connect(address);
     expect(central.connected, [iosId]);
