@@ -75,6 +75,9 @@ jobs:
       - uses: ./.github/actions/setup-flutter
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
+      - name: Leave out what store builds don't include
+        run: python3 tools/build_flags/build_flags.py strip --profile store
+      # After the strip step, which may drop plugins from a pubspec.
       - run: flutter pub get
       - name: Limit Gradle memory, no daemon, Maven Central mirror
         run: |

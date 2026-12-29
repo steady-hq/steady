@@ -62,6 +62,8 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: 'true'
+      - name: Leave out what store builds don't include
+        run: python3 tools/build_flags/build_flags.py strip --profile store
       - run: flutter pub get
       - name: Build app bundle (unsigned for store; signed later)
         working-directory: app
@@ -87,6 +89,8 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: 'true'
+      - name: Leave out what store builds don't include
+        run: python3 tools/build_flags/build_flags.py strip --profile store
       - run: flutter pub get
       - name: Build unsigned archive
         working-directory: app

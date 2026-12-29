@@ -83,12 +83,13 @@ jobs:
       - uses: ./.github/actions/setup-flutter
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
-      - run: flutter pub get
       - name: Leave out what this profile doesn't build
         run: |
           mkdir -p dist
           python3 tools/build_flags/build_flags.py strip --profile "$PROFILE" > dist/flags.json
           cat dist/flags.json
+      # After the strip step, which may drop plugins from a pubspec.
+      - run: flutter pub get
       - name: Build unsigned .ipa
         id: build
         working-directory: app
