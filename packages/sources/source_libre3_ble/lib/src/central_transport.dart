@@ -16,7 +16,17 @@ final class CentralLibre3Transport implements Libre3BleTransport {
     this._central, {
     this.scanTimeout = const Duration(seconds: 60),
     this.stepTimeout = const Duration(seconds: 30),
-  });
+  }) {
+    _events = _central.connectionEvents.listen((e) {
+      final deviceId = _deviceId;
+      if (e.connected || deviceId?.toLowerCase() != e.deviceId.toLowerCase()) {
+        return;
+      }
+      _deviceId = null;
+      _subscribing.clear();
+      _lost.add(null);
+    });
+  }
 
   final BleCentral _central;
 
@@ -28,7 +38,22 @@ final class CentralLibre3Transport implements Libre3BleTransport {
 
   final _knownDevices = <String, String>{};
   final _subscribing = <Libre3Characteristic, Future<void>>{};
+  final _lost = StreamController<void>.broadcast();
+  late final StreamSubscription<BleConnectionEvent> _events;
   String? _deviceId;
+
+  /// The device a connect is still pending for.
+  String? _opening;
+
+  @override
+  Stream<void> get linkLost => _lost.stream;
+
+  /// Stops listening to the phone's Bluetooth.
+  Future<void> dispose() async {
+    await disconnect();
+    await _events.cancel();
+    await _lost.close();
+  }
 
   static String _nameOf(String bleAddress) =>
       bleAddress.replaceAll(':', '').toUpperCase();
@@ -42,13 +67,13 @@ final class CentralLibre3Transport implements Libre3BleTransport {
   };
 
   @override
-  Future<void> connect(String bleAddress) async {
+  Future<void> connect(String bleAddress, {bool wait = false}) async {
     await disconnect();
     final name = _nameOf(bleAddress);
     final known = _knownDevices[name];
     if (known != null) {
       try {
-        await _step(_central.connect(known), SourceErrorKind.sensorNotFound);
+        await _open(known, wait: wait);
         _deviceId = known;
         return;
       } on SourceException catch (e) {
@@ -61,9 +86,37 @@ final class CentralLibre3Transport implements Libre3BleTransport {
       }
     }
     final found = await _find(name, bleAddress);
-    await _step(_central.connect(found), SourceErrorKind.sensorNotFound);
+    await _open(found);
     _knownDevices[name] = found;
     _deviceId = found;
+  }
+
+  /// Connects, and gives up for real when it takes too long: the platform
+  /// would otherwise keep trying and connect behind the app's back.
+  Future<void> _open(String deviceId, {bool wait = false}) async {
+    const calledOff = SourceException(
+      SourceErrorKind.unavailable,
+      'connecting was called off',
+    );
+    _opening = deviceId;
+    try {
+      final connecting = _central.connect(deviceId);
+      await (wait
+          ? connecting
+          : _step(connecting, SourceErrorKind.sensorNotFound));
+      if (_opening != deviceId) throw calledOff;
+    } on SourceException {
+      // [disconnect] has already told the platform.
+      if (_opening != deviceId) throw calledOff;
+      try {
+        await _central.disconnect(deviceId).timeout(stepTimeout);
+      } on Object {
+        // There was nothing to cancel.
+      }
+      rethrow;
+    } finally {
+      if (_opening == deviceId) _opening = null;
+    }
   }
 
   Future<String> _find(String name, String bleAddress) async {
@@ -149,8 +202,8 @@ final class CentralLibre3Transport implements Libre3BleTransport {
 
   @override
   Future<void> disconnect() async {
-    final deviceId = _deviceId;
-    _deviceId = null;
+    final deviceId = _deviceId ?? _opening;
+    _deviceId = _opening = null;
     _subscribing.clear();
     if (deviceId == null) return;
     try {

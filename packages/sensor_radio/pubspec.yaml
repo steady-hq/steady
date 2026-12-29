@@ -1,0 +1,25 @@
+name: sensor_radio
+description: "The phone's Bluetooth and NFC, over plugins, for sources that talk to a sensor directly."
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+# A build without direct sensor connections drops the two plugins from this
+# list and swaps in lib/src/absent.dart (tools/build_flags).
+dependencies:
+  flutter:
+    sdk: flutter
+  nfc_manager: 4.4.0
+  source_libre3_ble:
+    path: ../sources/source_libre3_ble
+  steady_core:
+    path: ../steady_core
+  universal_ble: 3.5.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

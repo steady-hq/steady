@@ -47,6 +47,7 @@ Libre 3 Bluetooth source is an unfinished prototype and is not in the app.
 | `packages/rating_moments` | When to ask for a store rating: active days, quiet moments, how often. Standalone, knows nothing of Steady | no |
 | `packages/steady_ui` | Design system: tokens, type, components, charts | yes |
 | `packages/sources/source_*` | Glucose sources: `demo`, `health`, `librelinkup`, `libre3_ble` | health only |
+| `packages/sensor_radio` | The phone's Bluetooth and NFC over plugins, for sources that talk to a sensor directly; left out of store builds | yes |
 | `tools/import_lint` | Enforces the dependency boundaries below | no |
 | `tools/app_icon` | Draws the app icon and writes every iOS and Android size (`python3 tools/app_icon/generate_icons.py`, needs Pillow) | |
 

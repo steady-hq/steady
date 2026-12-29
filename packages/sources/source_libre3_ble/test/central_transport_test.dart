@@ -1,14 +1,15 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:source_libre3_ble/source_libre3_ble.dart';
+import 'package:source_libre3_ble/testing.dart';
 import 'package:steady_core/steady_core.dart';
 import 'package:steady_core/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_central.dart';
 import 'support/fake_handshake_sensor.dart';
-import 'support/fake_sensor.dart';
 
 void main() {
   const address = 'E4:2A:11:22:33:44';
@@ -86,6 +87,69 @@ void main() {
     );
   });
 
+  test('a dropped link is reported, an asked-for disconnect is not', () async {
+    final transport = build();
+    var lost = 0;
+    transport.linkLost.listen((_) => lost++);
+    await transport.connect(address);
+    central.drop();
+    await pumpEventQueue();
+    expect(lost, 1);
+    expect(
+      () => transport.notifications(Libre3Characteristic.glucoseData),
+      fails(SourceErrorKind.sensorNotFound),
+    );
+
+    await transport.connect(address);
+    await transport.disconnect();
+    central.drop();
+    await pumpEventQueue();
+    expect(lost, 1);
+    await transport.dispose();
+  });
+
+  test('waits for a known sensor without a limit', () async {
+    final transport = build();
+    await transport.connect(address);
+    central.drop();
+    final back = central.hold = Completer<void>();
+    var connected = false;
+    final waiting = transport
+        .connect(address, wait: true)
+        .then((_) => connected = true);
+    // Longer than a step may otherwise take.
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(connected, isFalse);
+    back.complete();
+    central.hold = null;
+    await waiting;
+  });
+
+  test('a connect that is given up on is called off for real', () async {
+    final transport = build();
+    central.hold = Completer<void>();
+    await expectLater(
+      transport.connect(address),
+      fails(SourceErrorKind.sensorNotFound),
+    );
+    expect(central.disconnected, contains(iosId));
+  });
+
+  test('disconnecting ends the wait for a sensor', () async {
+    final transport = build();
+    await transport.connect(address);
+    central.drop();
+    central.hold = Completer<void>();
+    final waiting = expectLater(
+      transport.connect(address, wait: true),
+      fails(SourceErrorKind.unavailable),
+    );
+    await pumpEventQueue();
+    await transport.disconnect();
+    await waiting;
+    expect(central.scans, 1, reason: 'no new search after calling it off');
+  });
+
   test('nothing works before connecting', () async {
     final transport = build();
     expect(
@@ -149,6 +213,7 @@ void main() {
 
     final flow = source.createSetupFlow();
     await flow.submit(const SetupContinue());
+    await flow.submit(const SetupFieldsInput({}));
     await flow.submit(const SetupContinue());
     expect(flow.current, isA<SetupDone>());
     expect((await store.load())!.authKey, hasLength(16));

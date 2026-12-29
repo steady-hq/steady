@@ -32,9 +32,11 @@ class _SetupScreenState extends State<SetupScreen> {
           ..addListener(() => setState(() {})),
   );
 
-  /// Whether every field of [step] has something in it.
+  /// Whether every field of [step] that needs an answer has one.
   bool _filled(SetupCredentials step) => step.fields.every(
-    (f) => (_fields[f.key]?.text ?? f.initialValue ?? '').trim().isNotEmpty,
+    (f) =>
+        f.optional ||
+        (_fields[f.key]?.text ?? f.initialValue ?? '').trim().isNotEmpty,
   );
 
   @override
@@ -70,8 +72,6 @@ class _SetupScreenState extends State<SetupScreen> {
                 style: t.type.body.copyWith(color: t.colors.labelSecondary),
               ),
             ),
-          if (step is SetupInfo && step.isWarning)
-            ErrorBanner(message: step.title),
           if (step is SetupCredentials) ...[
             if (step.errorText != null) ErrorBanner(message: step.errorText!),
             SizedBox(height: t.space.s),
@@ -238,15 +238,20 @@ class _SetupScreenState extends State<SetupScreen> {
                           child: ListView(
                             padding: EdgeInsets.only(top: t.space.xxl),
                             children: [
-                              if (step is SetupDone)
+                              if (step is SetupDone ||
+                                  (step is SetupInfo && step.isWarning))
                                 Padding(
                                   padding: EdgeInsets.only(bottom: t.space.m),
                                   child: Align(
                                     alignment: Alignment.centerLeft,
                                     child: SteadyIcon(
-                                      SteadyGlyph.check,
+                                      step is SetupDone
+                                          ? SteadyGlyph.check
+                                          : SteadyGlyph.warning,
                                       size: 32,
-                                      color: t.colors.live,
+                                      color: step is SetupDone
+                                          ? t.colors.live
+                                          : t.colors.glucoseHigh,
                                     ),
                                   ),
                                 ),

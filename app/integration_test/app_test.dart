@@ -15,6 +15,7 @@ import 'flows/feature_flags_flow.dart';
 import 'flows/glucose_export_flow.dart';
 import 'flows/health_history_flow.dart';
 import 'flows/health_source_flow.dart';
+import 'flows/libre3_flow.dart';
 import 'flows/librelinkup_flow.dart';
 import 'flows/log_flows.dart';
 import 'flows/range_flows.dart';
@@ -84,6 +85,7 @@ void main() {
   testWidgets('send feedback and report an issue', sendFeedbackAndReportIssue);
   testWidgets('switch feature flags', switchFeatureFlags);
   testWidgets('connect LibreLinkUp', connectLibreLinkUp);
+  testWidgets('connect a Libre 3 sensor', connectLibre3);
   testWidgets(
     'choose the followed LibreLinkUp person',
     chooseLibreLinkUpPerson,

@@ -1,12 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:source_libre3_ble/source_libre3_ble.dart';
+import 'package:source_libre3_ble/testing.dart';
 import 'package:steady_core/contracts.dart';
 import 'package:steady_core/steady_core.dart';
 import 'package:steady_core/testing.dart';
 import 'package:test/test.dart';
-
-import 'support/fake_sensor.dart';
 
 void main() {
   final now = DateTime.utc(2026, 11, 30, 12);
@@ -20,6 +19,7 @@ void main() {
   late InMemoryLibre3PairingStore store;
   late FakeClock clock;
   late List<String> log;
+  var accountKnown = true;
 
   Libre3BleSource build({bool paired = true}) {
     sensor = FakeLibre3Sensor();
@@ -34,6 +34,8 @@ void main() {
       pairer: pairer,
       store: store,
       clock: clock.call,
+      canPair: () async => accountKnown,
+      retryDelays: const [Duration(milliseconds: 1)],
       log: log.add,
     );
   }
@@ -185,7 +187,7 @@ void main() {
         // A stray half frame must not shift the next good one.
         ..notify(Libre3Characteristic.glucoseData, List.filled(20, 4))
         ..sendMinute(firstMinute, 120);
-      expect(log, [
+      expect(log.skip(2), [
         'glucoseData: frame did not decrypt',
         'patchStatus: frame did not decrypt',
         'glucoseData: stray 20-byte notification',
@@ -222,6 +224,80 @@ void main() {
       expect((await source.status.first).error, SourceErrorKind.sensorNotFound);
     });
 
+    Future<void> aWhile() =>
+        Future<void>.delayed(const Duration(milliseconds: 40));
+
+    test('a dropped connection comes back and goes on delivering', () async {
+      source = build();
+      await source.start();
+      sensor.sendMinute(firstMinute, 120);
+      sensor.failConnect = const SourceException(
+        SourceErrorKind.sensorNotFound,
+      );
+      sensor.drop();
+      await aWhile();
+      expect((await source.status.first).error, SourceErrorKind.sensorNotFound);
+
+      sensor.failConnect = null;
+      await aWhile();
+      expect((await source.status.first).state, SourceState.connected);
+      sensor.sendMinute(firstMinute + 5, 125);
+      final live = (await source.fetch(
+        now,
+        now.add(_day),
+      )).where((r) => r.kind == ReadingKind.live);
+      expect(live.map((r) => r.mgdl), [120, 125]);
+    });
+
+    test('a sensor out of range at launch is tried again', () async {
+      source = build();
+      sensor.failConnect = const SourceException(
+        SourceErrorKind.sensorNotFound,
+      );
+      await source.start();
+      sensor.failConnect = null;
+      await aWhile();
+      expect((await source.status.first).state, SourceState.connected);
+    });
+
+    test('a sensor that keeps refusing is left alone', () async {
+      source = build();
+      await source.start();
+      authorizer.fail = const SourceException(SourceErrorKind.authFailed);
+      sensor.drop();
+      await aWhile();
+      expect(authorizer.attempts, 1 + 3);
+      expect((await source.status.first).error, SourceErrorKind.authFailed);
+    });
+
+    test('an ended sensor is not looked for', () async {
+      source = build();
+      await source.start();
+      sensor
+        ..sendPatchStatus(errorData: 5, state: 5)
+        ..drop();
+      await aWhile();
+      expect(sensor.connects, 1);
+      expect((await source.status.first).error, SourceErrorKind.sensorEnded);
+    });
+
+    test('disconnecting ends the attempts to reconnect', () async {
+      source = build();
+      await source.start();
+      sensor.failConnect = const SourceException(
+        SourceErrorKind.sensorNotFound,
+      );
+      sensor.drop();
+      await aWhile();
+      await source.disconnect();
+      final connects = sensor.connects;
+      sensor.failConnect = null;
+      await aWhile();
+      expect(sensor.connects, connects);
+      expect((await source.status.first).state, SourceState.needsSetup);
+      expect(await store.load(), isNull);
+    });
+
     test('disconnect forgets the sensor and its readings', () async {
       source = build();
       await source.start();
@@ -249,6 +325,8 @@ void main() {
         expect(sensor.connectedTo, isNull, reason: 'nothing before consent');
 
         await flow.submit(const SetupContinue());
+        expect(flow.current, isA<SetupCredentials>());
+        await flow.submit(const SetupFieldsInput({}));
         expect(flow.current, isA<SetupScanSensor>());
         expect(sensor.connectedTo, isNull);
 
@@ -257,6 +335,7 @@ void main() {
         await sub.cancel();
         expect(steps.map((s) => s.runtimeType), [
           SetupInfo,
+          SetupCredentials,
           SetupScanSensor,
           SetupSearching,
           SetupDone,
@@ -265,10 +344,67 @@ void main() {
         expect((await source.status.first).state, SourceState.connected);
       });
 
+      test('asks for LibreLinkUp when the account is not known', () async {
+        accountKnown = false;
+        addTearDown(() => accountKnown = true);
+        source = build(paired: false);
+        final flow = source.createSetupFlow();
+        await flow.submit(const SetupContinue());
+        await flow.submit(const SetupFieldsInput({}));
+        expect((flow.current as SetupFailed).title, contains('LibreLinkUp'));
+
+        accountKnown = true;
+        await flow.submit(const SetupRetry());
+        expect(flow.current, isA<SetupCredentials>());
+        await flow.submit(const SetupFieldsInput({}));
+        expect(flow.current, isA<SetupScanSensor>());
+      });
+
+      test('a typed receiver id is used and needs no LibreLinkUp', () async {
+        accountKnown = false;
+        addTearDown(() => accountKnown = true);
+        source = build(paired: false);
+        final flow = source.createSetupFlow();
+        await flow.submit(const SetupContinue());
+        await flow.submit(const SetupFieldsInput({'receiver_id': 'hello'}));
+        expect(
+          (flow.current as SetupCredentials).errorText,
+          contains('not a Receiver ID'),
+        );
+        await flow.submit(
+          const SetupFieldsInput({'receiver_id': ' 0x1a2b3c4d / 4d3c2b1a'}),
+        );
+        expect(flow.current, isA<SetupScanSensor>());
+        await flow.submit(const SetupContinue());
+        expect(flow.current, isA<SetupDone>());
+        expect(pairer.receiverIds.last, 0x1a2b3c4d);
+
+        final again = source.createSetupFlow();
+        await again.submit(const SetupContinue());
+        expect(
+          (again.current as SetupCredentials).fields.single.initialValue,
+          formatReceiverId(testPairing.receiverId),
+        );
+      });
+
+      test('a sensor that refuses leads back to the receiver id', () async {
+        source = build(paired: false);
+        final flow = source.createSetupFlow();
+        await flow.submit(const SetupContinue());
+        await flow.submit(const SetupFieldsInput({}));
+        pairer.fail = const SourceException(SourceErrorKind.authFailed);
+        addTearDown(() => pairer.fail = null);
+        await flow.submit(const SetupContinue());
+        expect((flow.current as SetupFailed).body, contains('Receiver ID'));
+        await flow.submit(const SetupRetry());
+        expect(flow.current, isA<SetupCredentials>());
+      });
+
       test('a failed scan can be retried', () async {
         source = build(paired: false);
         final flow = source.createSetupFlow();
         await flow.submit(const SetupContinue());
+        await flow.submit(const SetupFieldsInput({}));
         pairer.fail = const SourceException(
           SourceErrorKind.sensorNotFound,
           'No sensor was read',
@@ -290,6 +426,7 @@ void main() {
         authorizer.fail = const SourceException(SourceErrorKind.authFailed);
         final flow = source.createSetupFlow();
         await flow.submit(const SetupContinue());
+        await flow.submit(const SetupFieldsInput({}));
         await flow.submit(const SetupContinue());
         expect((flow.current as SetupFailed).kind, SourceErrorKind.authFailed);
         expect((await source.status.first).error, SourceErrorKind.authFailed);

@@ -11,6 +11,7 @@ import '../../integration_test/flows/feature_flags_flow.dart';
 import '../../integration_test/flows/glucose_export_flow.dart';
 import '../../integration_test/flows/health_history_flow.dart';
 import '../../integration_test/flows/health_source_flow.dart';
+import '../../integration_test/flows/libre3_flow.dart';
 import '../../integration_test/flows/librelinkup_flow.dart';
 import '../../integration_test/flows/log_flows.dart';
 import '../../integration_test/flows/range_flows.dart';
@@ -48,6 +49,7 @@ void main() {
   );
   testWidgets('switch feature flags', onPhone(switchFeatureFlags));
   testWidgets('connect LibreLinkUp', onPhone(connectLibreLinkUp));
+  testWidgets('connect a Libre 3 sensor', onPhone(connectLibre3));
   testWidgets(
     'choose the followed LibreLinkUp person',
     onPhone(chooseLibreLinkUpPerson),

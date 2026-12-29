@@ -22,6 +22,7 @@ dart_pkgs=(
 flutter_pkgs=(
   packages/steady_ui
   packages/sources/source_health
+  packages/sensor_radio
   app
 )
 

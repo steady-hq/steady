@@ -1,6 +1,7 @@
 import json
 import os
 import plistlib
+import shutil
 import tempfile
 import unittest
 
@@ -18,11 +19,27 @@ MANIFEST = {
                 "infoPlist": ["NSRadioUsageDescription"],
                 "backgroundModes": ["radio-central"],
                 "entitlements": ["com.example.radio"],
+                "frameworks": ["CoreRadio"],
+            },
+            "package": {
+                "path": "packages/radio",
+                "plugins": ["radio_plugin"],
+                "entry": "lib/radio.dart",
+                "absent": "lib/src/absent.dart",
             },
         },
         "plain": {"define": "STEADY_FLAG_PLAIN", "built": {"test": True, "store": True}},
     }
 }
+
+
+PUBSPEC = """name: radio
+dependencies:
+  core:
+    path: ../core
+  radio_plugin: 1.2.3
+  meta: ^1.0.0
+"""
 
 
 class Fixture(unittest.TestCase):
@@ -43,6 +60,20 @@ class Fixture(unittest.TestCase):
         self.write(self.ents, {"com.apple.developer.healthkit": True, "com.example.radio": True})
         self.widget = os.path.join(self.root, "app", "ios", "Widgets", "Widgets.entitlements")
         self.write(self.widget, {"keychain-access-groups": ["x"]})
+
+        self.package = os.path.join(self.root, "packages", "radio")
+        os.makedirs(os.path.join(self.package, "lib", "src"))
+        self.text("pubspec.yaml", PUBSPEC)
+        self.text("lib/radio.dart", "real")
+        self.text("lib/src/absent.dart", "absent")
+
+    def text(self, name, content=None):
+        path = os.path.join(self.package, name)
+        if content is None:
+            with open(path) as f:
+                return f.read()
+        with open(path, "w") as f:
+            f.write(content)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -80,7 +111,19 @@ class StripTest(Fixture):
         self.assertEqual(self.read(self.ents), {"com.apple.developer.healthkit": True})
         self.assertEqual(self.read(self.widget), {"keychain-access-groups": ["x"]})
         self.assertEqual(sorted(report["changed"]), [
-            "app/ios/Runner/Info.plist", "app/ios/Runner/Runner.entitlements"])
+            "app/ios/Runner/Info.plist", "app/ios/Runner/Runner.entitlements", "packages/radio"])
+
+    def test_store_build_loses_the_plugins(self):
+        bf.strip(self.root, self.flags(), "store")
+        self.assertEqual(self.text("pubspec.yaml"), PUBSPEC.replace("  radio_plugin: 1.2.3\n", ""))
+        self.assertEqual(self.text("lib/radio.dart"), "absent")
+        # Stripping twice changes nothing more.
+        self.assertNotIn("packages/radio", bf.strip(self.root, self.flags(), "store")["changed"])
+
+    def test_a_plugin_it_cannot_drop_is_an_error(self):
+        self.text("pubspec.yaml", "dependencies:\n  radio_plugin:\n    git: x\n")
+        with self.assertRaises(ValueError):
+            bf.strip(self.root, self.flags(), "store")
 
     def test_last_background_mode_removes_the_key(self):
         self.write(self.info, {"UIBackgroundModes": ["radio-central"]})
@@ -92,6 +135,8 @@ class StripTest(Fixture):
         report = bf.strip(self.root, self.flags(), "test")
         self.assertEqual(report["changed"], {})
         self.assertEqual(open(self.info, "rb").read(), before)
+        self.assertEqual(self.text("pubspec.yaml"), PUBSPEC)
+        self.assertEqual(self.text("lib/radio.dart"), "real")
 
 
 class VerifyTest(Fixture):
@@ -106,6 +151,13 @@ class VerifyTest(Fixture):
         self.assertEqual(len(bf.verify(self.flags(), "store", app)), 2)
         self.assertEqual(bf.verify(self.flags(), "test", app), [])
 
+    def test_finds_a_left_out_framework_in_the_binaries(self):
+        app = self.app({"CFBundleExecutable": "Runner"})
+        with open(os.path.join(app, "Runner"), "wb") as f:
+            f.write(b"\0/System/Library/Frameworks/CoreRadio.framework/CoreRadio\0")
+        self.assertEqual(bf.verify(self.flags(), "store", app), ["Runner still uses CoreRadio"])
+        self.assertEqual(bf.verify(self.flags(), "test", app), [])
+
     def test_clean_build_passes(self):
         app = self.app({"UIBackgroundModes": ["fetch"]})
         self.assertEqual(bf.verify(self.flags(), "store", app), [])
@@ -115,6 +167,16 @@ class ManifestTest(unittest.TestCase):
     def test_the_real_manifest_loads(self):
         flags = bf.load(REPO)
         self.assertIn("librelinkup", flags)
+
+    def test_the_real_packages_can_be_stripped(self):
+        for flag in bf.load(REPO).values():
+            pkg = flag.get("package")
+            if not pkg:
+                continue
+            with tempfile.TemporaryDirectory() as root:
+                shutil.copytree(os.path.join(REPO, pkg["path"]), os.path.join(root, pkg["path"]),
+                                ignore=shutil.ignore_patterns(".dart_tool", "build"))
+                self.assertEqual(bf._drop_plugins(root, pkg), pkg["plugins"])
 
     def test_bad_manifest_is_refused(self):
         with tempfile.TemporaryDirectory() as root:

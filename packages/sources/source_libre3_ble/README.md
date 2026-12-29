@@ -1,8 +1,8 @@
 # source_libre3_ble
 
 Prototype of a direct Libre 3 Bluetooth source in pure Dart. It is not
-registered in the app, has no Bluetooth or NFC plugin adapter yet, and has
-never talked to a real sensor.
+registered in the app yet and has never talked to a real sensor. The
+Bluetooth and NFC plugin adapters are in `packages/sensor_radio`.
 
 It was written from public protocol notes (RoundWhiteDiscKit's
 `protocol.md`, MIT) and is tested against fake sensors: the NFC pairing

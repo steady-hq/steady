@@ -71,12 +71,19 @@ widget_ent=$(entitlements "$appex")
 watch_ent=$(entitlements "$watch")
 complications_ent=$(entitlements "$complications")
 team="${CI_TEAM_ID:-}"
-python3 - "$team" "$app_ent" "$widget_ent" "$watch_ent" "$complications_ent" <<'PY' || fail "entitlements check"
+left_out=$(python3 "$CI_PRIMARY_REPOSITORY_PATH/public/tools/build_flags/build_flags.py" removals \
+  --profile "$profile" --root "$CI_PRIMARY_REPOSITORY_PATH/public")
+python3 - "$team" "$app_ent" "$widget_ent" "$watch_ent" "$complications_ent" "$profile" "$left_out" <<'PY' || fail "entitlements check"
 import json, sys
 team = sys.argv[1]
 app, widget, watch, complications = (json.loads(a) if a.strip() else {} for a in sys.argv[2:6])
 base = "io.github.aliaksandrkazarez.steady"
 problems = []
+profile, left_out = sys.argv[6], json.loads(sys.argv[7] or "{}").get("entitlements", [])
+problems += ["a %s build must not carry the entitlement %s" % (profile, e) for e in left_out if e in app]
+nfc = "com.apple.developer.nfc.readersession.formats"
+if nfc not in left_out and "TAG" not in app.get(nfc, []):
+    problems.append("the app lacks the NFC tag reading entitlement, so it can't scan a sensor")
 if app.get("com.apple.developer.healthkit") is not True:
     problems.append("the app lacks the HealthKit entitlement")
 if app.get("com.apple.developer.healthkit.background-delivery") is not True:

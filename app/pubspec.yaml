@@ -23,6 +23,8 @@ dependencies:
     path: ../packages/steady_data
   steady_ui:
     path: ../packages/steady_ui
+  sensor_radio:
+    path: ../packages/sensor_radio
   source_demo:
     path: ../packages/sources/source_demo
   source_health:
@@ -33,6 +35,9 @@ dependencies:
     path: ../packages/sources/source_libre3_ble
   steady_content:
     path: ../content
+  archive: ^4.7.1
+  crypto: ^3.0.6
+  http: ^1.6.0
   flutter_bloc: ^9.1.2
   go_router: ^18.1.4
   flutter_localizations:
@@ -48,7 +53,6 @@ dependencies:
   webview_flutter: ^4.14.1
 
 dev_dependencies:
-  archive: ^4.7.1
   flutter_test:
     sdk: flutter
   integration_test:
@@ -57,7 +61,6 @@ dev_dependencies:
   mocktail: ^1.0.5
   bloc_test: ^10.0.1
   cryptography: ^2.9.0
-  http: ^1.6.0
 
 flutter:
   uses-material-design: false

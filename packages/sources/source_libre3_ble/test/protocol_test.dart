@@ -1,10 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:source_libre3_ble/source_libre3_ble.dart';
+import 'package:source_libre3_ble/testing.dart';
 import 'package:source_libre3_ble/src/protocol/bytes.dart';
 import 'package:test/test.dart';
-
-import 'support/fake_sensor.dart';
 
 void main() {
   group('AES-CCM', () {

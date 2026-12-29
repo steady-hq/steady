@@ -32,6 +32,10 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NFCReaderUsageDescription</key>
+	<string>Steady scans your sensor once to connect to it.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Steady uses Bluetooth to read glucose from your sensor. Readings stay on your phone.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Steady reads blood glucose, steps, workouts and sleep from Apple Health to show them on your day. Nothing leaves your phone.</string>
 	<key>NSHealthUpdateUsageDescription</key>
@@ -62,6 +66,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
+		<string>bluetooth-central</string>
 	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>

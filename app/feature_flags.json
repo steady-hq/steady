@@ -1,10 +1,26 @@
 {
-  "_comment": "Feature flags known at build time. For each flag: the --dart-define that says whether it is built in, whether test and store builds include it, and the iOS setup only it needs, which tools/build_flags removes from builds that leave it out. Keep the keys in step with SteadyFlags in steady_core (a test checks).",
+  "_comment": "Feature flags known at build time. For each flag: the --dart-define that says whether it is built in, whether test and store builds include it, and the iOS setup and plugins only it needs, which tools/build_flags removes from builds that leave it out. Keep the keys in step with SteadyFlags in steady_core (a test checks).",
   "flags": {
     "librelinkup": {
       "define": "STEADY_FLAG_LIBRELINKUP",
       "built": {"test": true, "store": true},
       "ios": {"infoPlist": [], "backgroundModes": [], "entitlements": []}
+    },
+    "libre3_ble": {
+      "define": "STEADY_FLAG_LIBRE3_BLE",
+      "built": {"test": true, "store": false},
+      "ios": {
+        "infoPlist": ["NSBluetoothAlwaysUsageDescription", "NFCReaderUsageDescription"],
+        "backgroundModes": ["bluetooth-central"],
+        "entitlements": ["com.apple.developer.nfc.readersession.formats"],
+        "frameworks": ["CoreBluetooth", "CoreNFC"]
+      },
+      "package": {
+        "path": "packages/sensor_radio",
+        "plugins": ["nfc_manager", "universal_ble"],
+        "entry": "lib/sensor_radio.dart",
+        "absent": "lib/src/absent.dart"
+      }
     }
   }
 }

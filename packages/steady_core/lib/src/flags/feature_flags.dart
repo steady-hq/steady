@@ -65,7 +65,18 @@ abstract final class SteadyFlags {
     ),
   );
 
-  static const all = [libreLinkUp];
+  /// New setups can connect to a Libre 3 sensor over Bluetooth. Left out
+  /// of store builds, with its plugins and permissions.
+  static const libre3Ble = FeatureFlag(
+    key: 'libre3_ble',
+    title: 'Libre 3 over Bluetooth',
+    description: 'Glucose source in setup',
+    testDefault: true,
+    storeDefault: false,
+    builtIn: bool.fromEnvironment('STEADY_FLAG_LIBRE3_BLE', defaultValue: true),
+  );
+
+  static const all = [libreLinkUp, libre3Ble];
 }
 
 /// The value of every flag for this run of the app.

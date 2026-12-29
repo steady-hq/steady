@@ -16,6 +16,7 @@ final class SetupField {
     this.kind = SetupFieldKind.text,
     this.options = const [],
     this.initialValue,
+    this.optional = false,
   });
 
   /// Key of this field in [SetupFieldsInput.values].
@@ -26,6 +27,9 @@ final class SetupField {
   /// The allowed values of a [SetupFieldKind.choice] field.
   final List<String> options;
   final String? initialValue;
+
+  /// Whether the step may be answered with this field left empty.
+  final bool optional;
 }
 
 /// One screen of a source's setup. The app renders every kind with one

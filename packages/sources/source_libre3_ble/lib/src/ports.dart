@@ -33,7 +33,12 @@ enum Libre3Characteristic {
 /// sensor. Failures are thrown as `SourceException`.
 abstract interface class Libre3BleTransport {
   /// Connects to the sensor with this address and discovers its services.
-  Future<void> connect(String bleAddress);
+  /// With [wait], a sensor connected to before is waited for however long
+  /// it takes to come back in range; otherwise this gives up after a while.
+  Future<void> connect(String bleAddress, {bool wait = false});
+
+  /// The connection dropped without [disconnect] being called.
+  Stream<void> get linkLost;
 
   /// Enables notifications on [characteristic] and delivers each one.
   Stream<Uint8List> notifications(Libre3Characteristic characteristic);
@@ -154,7 +159,9 @@ final class InMemoryLibre3PairingStore implements Libre3PairingStore {
 /// The NFC step: scan the sensor and send it the activate or
 /// switch-receiver command. A thin adapter over an NFC plugin implements it.
 abstract interface class Libre3Pairer {
-  Future<Libre3Pairing> pair();
+  /// Pairs with the sensor held against the phone. [receiverId] is the id it
+  /// was started with, when the person knows it.
+  Future<Libre3Pairing> pair({int? receiverId});
 }
 
 /// What a successful handshake yields.

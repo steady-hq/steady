@@ -45,15 +45,23 @@ flutter precache --ios
 flutter --version
 
 cd "$root"
-flutter pub get
-
-# Leave out the iOS setup of every feature this profile doesn't build.
+# Leave out the iOS setup and plugins of every feature this profile doesn't
+# build, before the packages are resolved.
 python3 tools/build_flags/build_flags.py strip --profile "$profile"
+flutter pub get
 
 cd app
 # One --dart-define per line (macOS bash 3 has no mapfile).
 flags=($(python3 ../tools/build_flags/build_flags.py defines --profile "$profile" --root ..))
-echo "Profile $profile: ${flags[*]}"
+# Test builds may carry defines that are not part of this project: one
+# KEY=VALUE per line, no spaces, in a file next to it.
+extra="$CI_PRIMARY_REPOSITORY_PATH/build-config/test.defines"
+if [ "$profile" = test ] && [ -f "$extra" ]; then
+  while IFS= read -r line; do
+    [[ "$line" =~ ^STEADY_[A-Z0-9_]+=[^[:space:]]+$ ]] && flags+=("--dart-define=$line")
+  done < "$extra"
+fi
+echo "Profile $profile: ${flags[*]%%=http*}"
 # Writes ios/Flutter/Generated.xcconfig (version, build number, defines)
 # for the xcodebuild archive that Xcode Cloud runs next. No signing here:
 # Xcode Cloud has no certificate yet and signs after the archive.

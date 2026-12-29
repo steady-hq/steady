@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:source_libre3_ble/source_libre3_ble.dart';
 import 'package:steady_core/steady_core.dart';
+
+import '../ports.dart';
+import '../protocol/data_plane.dart';
 
 final testKeys = Libre3SessionKeys(
   kEnc: Uint8List.fromList(List.generate(16, (i) => 0xa0 + i)),
@@ -49,9 +51,21 @@ final class FakeLibre3Sensor implements Libre3BleTransport {
   var _sequence = 0;
   String? connectedTo;
   SourceException? failConnect;
+  var connects = 0;
+  final _lost = StreamController<void>.broadcast();
 
   @override
-  Future<void> connect(String bleAddress) async {
+  Stream<void> get linkLost => _lost.stream;
+
+  /// Goes out of range.
+  void drop() {
+    connectedTo = null;
+    _lost.add(null);
+  }
+
+  @override
+  Future<void> connect(String bleAddress, {bool wait = false}) async {
+    connects++;
     if (failConnect != null) throw failConnect!;
     connectedTo = bleAddress;
   }
@@ -136,12 +150,14 @@ final class FakeAuthorizer implements Libre3Authorizer {
 
   final Libre3SessionKeys keys;
   SourceException? fail;
+  var attempts = 0;
 
   @override
   Future<Libre3Authorization> authorize(
     Libre3BleTransport transport,
     Libre3Pairing pairing,
   ) async {
+    attempts++;
     if (fail != null) throw fail!;
     return Libre3Authorization(keys: keys);
   }
@@ -150,8 +166,12 @@ final class FakeAuthorizer implements Libre3Authorizer {
 final class FakePairer implements Libre3Pairer {
   SourceException? fail;
 
+  /// The receiver id given with each scan, null for none.
+  final receiverIds = <int?>[];
+
   @override
-  Future<Libre3Pairing> pair() async {
+  Future<Libre3Pairing> pair({int? receiverId}) async {
+    receiverIds.add(receiverId);
     if (fail != null) throw fail!;
     return testPairing;
   }

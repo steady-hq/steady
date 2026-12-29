@@ -35,21 +35,30 @@ final class NfcLibre3Pairer implements Libre3Pairer {
   NfcLibre3Pairer({
     required this._reader,
     required this._clock,
-    required this._receiverId,
+    required this._receiverIds,
     this.startNewSensors = false,
   });
 
   final Libre3NfcReader _reader;
   final Clock _clock;
 
-  /// The 32-bit id this app presents. To take over a sensor another app
-  /// started it must be that app's id (see `receiverIdFor`).
-  final Future<int> Function() _receiverId;
+  /// The 32-bit ids this app may present, best first. To take over a sensor
+  /// another app started it must be that app's id (see `receiverIdFor`);
+  /// the sensor refuses a wrong one and changes nothing, so each is tried
+  /// in turn.
+  final Future<List<int>> Function() _receiverIds;
   final bool startNewSensors;
 
   @override
-  Future<Libre3Pairing> pair() async {
-    final receiverId = await _receiverId();
+  Future<Libre3Pairing> pair({int? receiverId}) async {
+    final known = receiverId;
+    final receiverIds = {?known, ...await _receiverIds()};
+    if (receiverIds.isEmpty) {
+      throw const SourceException(
+        SourceErrorKind.authFailed,
+        'the account the sensor was started with is not known',
+      );
+    }
     return _reader.scan((tag) async {
       final Libre3PatchInfo patch;
       try {
@@ -68,14 +77,18 @@ final class NfcLibre3Pairer implements Libre3Pairer {
           'sensor has not been started',
         );
       }
-      final response = _accepted(
-        await tag.command(
+      late Uint8List response;
+      late int receiverId;
+      for (receiverId in receiverIds) {
+        response = await tag.command(
           patch.isNew
               ? Libre3NfcCommand.activate
               : Libre3NfcCommand.switchReceiver,
           activationBody(time: _clock(), receiverId: receiverId),
-        ),
-      );
+        );
+        if (!_isMismatch(response)) break;
+      }
+      _accepted(response);
       final Libre3ActivationResponse activation;
       try {
         activation = Libre3ActivationResponse.parse(response);
@@ -94,6 +107,11 @@ final class NfcLibre3Pairer implements Libre3Pairer {
     });
   }
 
+  static bool _isMismatch(Uint8List response) =>
+      response.length > 1 &&
+      response[0] & 0x01 != 0 &&
+      response[1] == libre3NfcReceiverMismatch;
+
   Uint8List _accepted(Uint8List response) {
     if (response.isEmpty) {
       throw const SourceException(
@@ -103,10 +121,10 @@ final class NfcLibre3Pairer implements Libre3Pairer {
     }
     if (response[0] & 0x01 == 0) return response;
     final code = response.length > 1 ? response[1] : 0;
-    if (code == libre3NfcReceiverMismatch) {
+    if (_isMismatch(response)) {
       throw const SourceException(
         SourceErrorKind.authFailed,
-        'sensor was started with a different receiver id',
+        'the sensor was started with another app or account',
       );
     }
     throw SourceException(

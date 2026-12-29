@@ -70,13 +70,16 @@ void main() {
   final now = DateTime.utc(2026, 12, 2, 18, 30);
   const receiverId = 0x1f416d8d;
 
-  NfcLibre3Pairer pairer(FakeNfcSensor sensor, {bool startNew = false}) =>
-      NfcLibre3Pairer(
-        reader: sensor,
-        clock: () => now,
-        receiverId: () async => receiverId,
-        startNewSensors: startNew,
-      );
+  NfcLibre3Pairer pairer(
+    FakeNfcSensor sensor, {
+    bool startNew = false,
+    List<int> receiverIds = const [receiverId],
+  }) => NfcLibre3Pairer(
+    reader: sensor,
+    clock: () => now,
+    receiverIds: () async => receiverIds,
+    startNewSensors: startNew,
+  );
 
   Matcher fails(SourceErrorKind kind) =>
       throwsA(isA<SourceException>().having((e) => e.kind, 'kind', kind));
@@ -120,6 +123,39 @@ void main() {
     expect(sensor.commands.map((c) => c.$1), [0xa1, 0xa0]);
     expect(pairing.receiverId, receiverId);
     expect(sensor.startedWith, receiverId);
+  });
+
+  test('tries each id until the sensor knows one', () async {
+    final sensor = FakeNfcSensor(startedWith: receiverId);
+    final pairing = await pairer(
+      sensor,
+      receiverIds: [0x8356f9c7, receiverId, 7],
+    ).pair();
+    expect(pairing.receiverId, receiverId);
+    expect(sensor.commands.map((c) => c.$1), [0xa1, 0xa8, 0xa8]);
+  });
+
+  test('an id the person gave goes first, and is enough', () async {
+    final sensor = FakeNfcSensor(startedWith: 0x1a2b3c4d);
+    final pairing = await pairer(
+      sensor,
+      receiverIds: [receiverId],
+    ).pair(receiverId: 0x1a2b3c4d);
+    expect(pairing.receiverId, 0x1a2b3c4d);
+    expect(sensor.commands.map((c) => c.$1), [0xa1, 0xa8]);
+
+    final alone = FakeNfcSensor(startedWith: 0x1a2b3c4d);
+    await pairer(alone, receiverIds: []).pair(receiverId: 0x1a2b3c4d);
+    expect(alone.commands, hasLength(2));
+  });
+
+  test('without an id the sensor is not touched', () async {
+    final sensor = FakeNfcSensor(startedWith: receiverId);
+    await expectLater(
+      pairer(sensor, receiverIds: []).pair(),
+      fails(SourceErrorKind.authFailed),
+    );
+    expect(sensor.commands, isEmpty);
   });
 
   test('a sensor started by another app is an auth failure', () async {

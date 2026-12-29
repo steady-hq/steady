@@ -3,13 +3,13 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:source_libre3_ble/source_libre3_ble.dart';
+import 'package:source_libre3_ble/testing.dart';
 import 'package:source_libre3_ble/src/protocol/bytes.dart';
 import 'package:steady_core/steady_core.dart';
 import 'package:steady_core/testing.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_handshake_sensor.dart';
-import 'support/fake_sensor.dart';
 
 void main() {
   group('P-256', () {
@@ -342,6 +342,7 @@ void main() {
       var source = build();
       final flow = source.createSetupFlow();
       await flow.submit(const SetupContinue());
+      await flow.submit(const SetupFieldsInput({}));
       await flow.submit(const SetupContinue());
       expect(flow.current, isA<SetupDone>());
       expect((await store.load())!.authKey, hasLength(16));

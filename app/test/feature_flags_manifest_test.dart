@@ -29,7 +29,7 @@ void main() {
   test('the diagnostics line names the profile and each flag', () {
     expect(
       describeFlags(FeatureFlags(profile: BuildProfile.test)),
-      'test build: librelinkup=on',
+      'test build: librelinkup=on, libre3_ble=on',
     );
     expect(
       describeFlags(
@@ -38,8 +38,11 @@ void main() {
           overrides: {'librelinkup': false},
         ),
       ),
-      'test build: librelinkup=off (changed)',
+      'test build: librelinkup=off (changed), libre3_ble=on',
     );
-    expect(describeFlags(FeatureFlags.store()), 'store build: librelinkup=on');
+    expect(
+      describeFlags(FeatureFlags.store()),
+      'store build: librelinkup=on, libre3_ble=off',
+    );
   });
 }

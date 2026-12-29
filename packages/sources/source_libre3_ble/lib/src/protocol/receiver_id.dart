@@ -34,3 +34,20 @@ int receiverIdFor(String accountId, ReceiverIdDerivation derivation) {
   }
   return h;
 }
+
+/// Reads a receiver id a person typed or pasted: `0x` and eight hex digits,
+/// or a decimal number. Apps that show it may add the same id in reversed
+/// byte order after a slash (`0x1a2b3c4d / 4d3c2b1a`); that part is ignored.
+/// Null when it is neither.
+int? parseReceiverId(String text) {
+  final id = text.split('/').first.trim().toLowerCase();
+  if (RegExp(r'^0x[0-9a-f]{8}$').hasMatch(id)) {
+    return int.parse(id.substring(2), radix: 16);
+  }
+  if (!RegExp(r'^[0-9]{1,10}$').hasMatch(id)) return null;
+  final value = int.parse(id);
+  return value <= 0xffffffff ? value : null;
+}
+
+/// [id] the way [parseReceiverId] reads it.
+String formatReceiverId(int id) => '0x${id.toRadixString(16).padLeft(8, '0')}';

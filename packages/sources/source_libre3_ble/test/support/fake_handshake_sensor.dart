@@ -4,9 +4,8 @@ import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart';
 import 'package:source_libre3_ble/source_libre3_ble.dart';
+import 'package:source_libre3_ble/testing.dart';
 import 'package:source_libre3_ble/src/protocol/bytes.dart';
-
-import 'fake_sensor.dart';
 
 BigInt _int(List<int> b) =>
     b.fold(BigInt.zero, (v, e) => (v << 8) | BigInt.from(e));
@@ -106,7 +105,10 @@ final class FakeHandshakeSensor implements Libre3BleTransport {
   Uint8List? _appStatic, _phoneEphemeral, _ephemeralKey, _authKey, _r1, _nonce;
 
   @override
-  Future<void> connect(String bleAddress) async {
+  Stream<void> get linkLost => const Stream.empty();
+
+  @override
+  Future<void> connect(String bleAddress, {bool wait = false}) async {
     connects++;
     _written.clear();
     _appStatic = _phoneEphemeral = _ephemeralKey = _r1 = _nonce = null;

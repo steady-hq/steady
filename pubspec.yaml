@@ -12,6 +12,7 @@ workspace:
   - packages/steady_features
   - packages/steady_data
   - packages/rating_moments
+  - packages/sensor_radio
   - packages/steady_ui
   - packages/steady_ui/example
   - packages/sources/source_demo

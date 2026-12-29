@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:source_demo/source_demo.dart';
 import 'package:source_health/source_health.dart';
+import 'package:source_libre3_ble/source_libre3_ble.dart';
 import 'package:source_librelinkup/source_librelinkup.dart';
 import 'package:steady_core/steady_core.dart';
 import 'package:steady_core/testing.dart';
@@ -26,6 +27,7 @@ import 'background_log.dart';
 import 'glance_channel.dart';
 import 'health_channel.dart';
 import 'live_activity_channel.dart';
+import 'libre3_source.dart';
 import 'licenses.dart';
 import 'secure_secret_store.dart';
 import 'startup.dart';
@@ -211,6 +213,9 @@ class AppDependencies {
     final libreLinkUp = offerLibreLinkUp(flags, active)
         ? await _libreLinkUpSource(clock, log)
         : null;
+    final libre3 = offerLibre3(flags, active)
+        ? _libre3Source(clock, libreLinkUp, log)
+        : null;
     final navigator = GlobalKey<NavigatorState>();
     final device = await installedDevice(
       fallbackSystem: kIsWeb
@@ -219,7 +224,9 @@ class AppDependencies {
     );
     return AppDependencies(
       clock: clock,
-      catalog: SourceCatalog(_productionSources(clock, health, libreLinkUp)),
+      catalog: SourceCatalog(
+        _productionSources(clock, health, libreLinkUp, libre3),
+      ),
       settings: storage.settings,
       readings: storage.glucose,
       logs: storage.logs,
@@ -847,9 +854,11 @@ List<SourceOption> _productionSources(
   Clock clock,
   HealthGlucoseSource? health,
   LibreLinkUpSource? libreLinkUp,
+  Libre3BleSource? libre3,
 ) => [
   if (health != null) healthOption(health),
   if (libreLinkUp != null) libreLinkUpOption(libreLinkUp),
+  if (libre3 != null) libre3Option(libre3),
   _demoOption(
     DemoGlucoseSource(
       clock: clock,
@@ -908,6 +917,31 @@ Future<LibreLinkUpSource> _libreLinkUpSource(
   return source;
 }
 
+/// Libre 3 over Bluetooth, looking for the sensor paired earlier. Launch
+/// does not wait for it. Its log lines name no sensor, account or key.
+Libre3BleSource? _libre3Source(
+  Clock clock,
+  LibreLinkUpSource? libreLinkUp,
+  DiagnosticsLog log,
+) {
+  if (kIsWeb || !Platform.isIOS) return null;
+  void add(String message) => log.add('libre3', message);
+  final source = createLibre3Source(
+    clock: clock,
+    store: SecureSecretStore(),
+    libreLinkUp: libreLinkUp,
+    log: add,
+  );
+  if (source == null) {
+    add('not available in this build');
+    return null;
+  }
+  unawaited(
+    source.start().onError<Object>((e, _) => add('start: ${e.runtimeType}')),
+  );
+  return source;
+}
+
 /// What this build is for: `--dart-define=STEADY_PROFILE=test` for
 /// TestFlight builds, `store` for the builds sent to App Review. Without
 /// the define a release build is a store build and a debug build
@@ -923,6 +957,12 @@ const _profileDefine = String.fromEnvironment('STEADY_PROFILE');
 /// when the phone is already connected to it.
 bool offerLibreLinkUp(FeatureFlags flags, SourceId? active) =>
     flags.isOn(SteadyFlags.libreLinkUp) || active == SourceId.libreLinkUp;
+
+/// Whether a direct Libre 3 connection is in the source list: when it is
+/// built in and its flag is on, or when it is the source in use.
+bool offerLibre3(FeatureFlags flags, SourceId? active) =>
+    SteadyFlags.libre3Ble.builtIn &&
+    (flags.isOn(SteadyFlags.libre3Ble) || active == SourceId.libre3Ble);
 
 /// One line for the diagnostics log, e.g.
 /// `test build: librelinkup=on (changed)`.

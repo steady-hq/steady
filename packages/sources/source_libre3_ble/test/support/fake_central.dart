@@ -46,7 +46,17 @@ final class FakeCentral implements BleCentral {
   }
 
   @override
-  Stream<BleConnectionEvent> get connectionEvents => const Stream.empty();
+  Stream<BleConnectionEvent> get connectionEvents => _events.stream;
+
+  final _events = StreamController<BleConnectionEvent>.broadcast(sync: true);
+  final disconnected = <String>[];
+
+  /// Set to keep a connect pending until it completes.
+  Completer<void>? hold;
+
+  /// The link goes down without the app asking for it.
+  void drop() =>
+      _events.add(BleConnectionEvent(deviceId: deviceId, connected: false));
 
   @override
   Future<List<BleScanResult>> systemDevices(String serviceUuid) async =>
@@ -55,6 +65,7 @@ final class FakeCentral implements BleCentral {
   @override
   Future<void> connect(String id, {bool autoConnect = false}) async {
     await _moment();
+    if (hold case final h?) await h.future;
     if (id != deviceId || !inRange || forgetDevice) {
       forgetDevice = false;
       throw const SourceException(SourceErrorKind.sensorNotFound);
@@ -107,6 +118,11 @@ final class FakeCentral implements BleCentral {
 
   @override
   Future<void> disconnect(String id) async {
+    disconnected.add(id);
+    hold?.completeError(
+      const SourceException(SourceErrorKind.unknown, 'called off'),
+    );
+    hold = null;
     for (final f in _feeds) {
       await f.cancel();
     }
